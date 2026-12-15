@@ -1,43 +1,62 @@
 // swift-tools-version: 6.0
 import PackageDescription
 
+let swift6: [SwiftSetting] = [.swiftLanguageMode(.v6)]
+
 let package = Package(
-    name: "FiresioSupport",
+    name: "FiresioKit",
     defaultLocalization: "en",
     platforms: [
         .iOS(.v17),
         .macOS(.v14),
     ],
     products: [
+        .library(name: "FiresioCore", targets: ["FiresioCore"]),
         .library(name: "FiresioSupport", targets: ["FiresioSupport"]),
         .library(name: "FiresioNotifications", targets: ["FiresioNotifications"]),
     ],
     targets: [
         .target(
+            name: "FiresioCore",
+            swiftSettings: swift6
+        ),
+        .target(
             name: "FiresioNotifications",
+            dependencies: ["FiresioCore"],
             resources: [
                 .process("Resources"),
             ],
-            swiftSettings: [
-                .swiftLanguageMode(.v6),
-            ]
+            swiftSettings: swift6
         ),
         .target(
             name: "FiresioSupport",
-            dependencies: ["FiresioNotifications"],
+            dependencies: ["FiresioCore", "FiresioNotifications"],
             resources: [
                 .process("Resources"),
             ],
-            swiftSettings: [
-                .swiftLanguageMode(.v6),
-            ]
+            swiftSettings: swift6
+        ),
+        // Test-only helpers (a URLProtocol fake server); no product exposes it.
+        .target(
+            name: "FiresioTestSupport",
+            dependencies: ["FiresioCore"],
+            path: "Tests/FiresioTestSupport",
+            swiftSettings: swift6
+        ),
+        .testTarget(
+            name: "FiresioCoreTests",
+            dependencies: ["FiresioCore", "FiresioTestSupport"],
+            swiftSettings: swift6
+        ),
+        .testTarget(
+            name: "FiresioNotificationsTests",
+            dependencies: ["FiresioNotifications", "FiresioCore", "FiresioTestSupport"],
+            swiftSettings: swift6
         ),
         .testTarget(
             name: "FiresioSupportTests",
-            dependencies: ["FiresioSupport", "FiresioNotifications"],
-            swiftSettings: [
-                .swiftLanguageMode(.v6),
-            ]
+            dependencies: ["FiresioSupport", "FiresioCore", "FiresioTestSupport"],
+            swiftSettings: swift6
         ),
     ]
 )
