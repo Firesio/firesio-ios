@@ -15,6 +15,9 @@ let package = Package(
         .library(name: "FiresioSupport", targets: ["FiresioSupport"]),
         .library(name: "FiresioNotifications", targets: ["FiresioNotifications"]),
         .library(name: "FiresioAuth", targets: ["FiresioAuth"]),
+        .library(name: "FiresioBilling", targets: ["FiresioBilling"]),
+        .library(name: "FiresioDiagnostics", targets: ["FiresioDiagnostics"]),
+        .library(name: "FiresioNews", targets: ["FiresioNews"]),
     ],
     targets: [
         .target(
@@ -37,6 +40,24 @@ let package = Package(
         .target(
             name: "FiresioSupport",
             dependencies: ["FiresioCore", "FiresioNotifications"],
+            resources: [
+                .process("Resources"),
+            ],
+            swiftSettings: swift6
+        ),
+        .target(
+            name: "FiresioBilling",
+            dependencies: ["FiresioCore"],
+            swiftSettings: swift6
+        ),
+        .target(
+            name: "FiresioDiagnostics",
+            dependencies: ["FiresioCore"],
+            swiftSettings: swift6
+        ),
+        .target(
+            name: "FiresioNews",
+            dependencies: ["FiresioCore"],
             resources: [
                 .process("Resources"),
             ],
@@ -67,6 +88,21 @@ let package = Package(
         .testTarget(
             name: "FiresioSupportTests",
             dependencies: ["FiresioSupport", "FiresioCore", "FiresioTestSupport"],
+            swiftSettings: swift6
+        ),
+        .testTarget(
+            name: "FiresioBillingTests",
+            dependencies: ["FiresioBilling", "FiresioCore", "FiresioTestSupport"],
+            swiftSettings: swift6
+        ),
+        .testTarget(
+            name: "FiresioDiagnosticsTests",
+            dependencies: ["FiresioDiagnostics", "FiresioCore", "FiresioTestSupport"],
+            swiftSettings: swift6
+        ),
+        .testTarget(
+            name: "FiresioNewsTests",
+            dependencies: ["FiresioNews", "FiresioCore", "FiresioTestSupport"],
             swiftSettings: swift6
         ),
     ]
