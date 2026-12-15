@@ -7,11 +7,11 @@
 "hub.message_count" = "%d tin nhắn";
 
 "banner.early.title" = "Tụi mình đang hoàn thiện %@ cùng bạn";
-"banner.early.body" = "%@ còn rất mới — nếu bạn thấy thiếu tính năng nào hay có ý tưởng hay, cứ nhắn ở đây, tụi mình sẽ build cho bạn.";
+"banner.early.body" = "%@ còn rất mới. Nếu bạn thấy thiếu tính năng nào hay có ý tưởng hay, cứ nhắn ở đây, tụi mình sẽ build cho bạn.";
 "banner.early.cta" = "Góp ý tính năng";
 
 "row.title" = "Hỗ trợ & Góp ý tính năng";
-"row.subtitle" = "App còn mới — thiếu gì cứ nhắn, tụi mình sẽ build cho bạn";
+"row.subtitle" = "App còn mới. Thiếu gì cứ nhắn, tụi mình sẽ build cho bạn.";
 
 "category.feature_request.title" = "Góp ý tính năng";
 "category.feature_request.subtitle" = "Nhắn tính năng bạn muốn có";
@@ -41,14 +41,14 @@
 "compose.add_more_screenshots" = "Thêm ảnh khác";
 "compose.email_header" = "Email (không bắt buộc)";
 "compose.email_placeholder" = "Email nhận phản hồi (không bắt buộc)";
-"compose.privacy_note" = "App tự đính kèm phiên bản app, iOS và dòng máy — không bao giờ gửi dữ liệu riêng tư của bạn.";
+"compose.privacy_note" = "App tự đính kèm phiên bản app, iOS và dòng máy. Dữ liệu riêng tư của bạn không bao giờ được gửi đi.";
 
 "chat.default_title" = "Hỗ trợ";
 "chat.team_name" = "Đội ngũ %@";
 "chat.you" = "Bạn";
 "chat.reply_placeholder" = "Nhập tin nhắn...";
 "chat.load_failed" = "Không thể tải cuộc hội thoại này.";
-"chat.closed_reopen_hint" = "Cuộc hội thoại đã đóng — bạn có thể nhắn thêm bất cứ lúc nào để mở lại.";
+"chat.closed_reopen_hint" = "Cuộc hội thoại đã đóng. Bạn có thể nhắn thêm bất cứ lúc nào để mở lại.";
 "chat.push_prompt" = "Bật thông báo để nhận tin ngay khi tụi mình trả lời.";
 "chat.push_enable" = "Bật ngay";
 

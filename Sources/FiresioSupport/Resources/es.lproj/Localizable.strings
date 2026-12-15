@@ -7,11 +7,11 @@
 "hub.message_count" = "%d mensajes";
 
 "banner.early.title" = "Construimos %@ contigo";
-"banner.early.body" = "%@ es muy nueva — ¿te falta alguna función o tienes una idea? Escríbenos aquí y la construiremos para ti.";
+"banner.early.body" = "%@ es muy nueva. ¿Te falta alguna función o tienes una idea? Escríbenos aquí y la construiremos para ti.";
 "banner.early.cta" = "Proponer una función";
 
 "row.title" = "Ayuda y sugerencias";
-"row.subtitle" = "App nueva — ¿falta algo? Cuéntanos y lo creamos";
+"row.subtitle" = "App nueva. ¿Falta algo? Cuéntanos y lo creamos.";
 
 "category.feature_request.title" = "Idea o función";
 "category.feature_request.subtitle" = "Dinos qué construir después";
@@ -41,14 +41,14 @@
 "compose.add_more_screenshots" = "Añadir más capturas";
 "compose.email_header" = "Correo (opcional)";
 "compose.email_placeholder" = "Correo para respuesta (opcional)";
-"compose.privacy_note" = "Adjuntamos versión de la app, iOS y modelo de dispositivo — nunca tu contenido privado.";
+"compose.privacy_note" = "Adjuntamos versión de la app, iOS y modelo de dispositivo. Nunca enviamos tu contenido privado.";
 
 "chat.default_title" = "Soporte";
 "chat.team_name" = "Equipo %@";
 "chat.you" = "Tú";
 "chat.reply_placeholder" = "Escribe un mensaje...";
 "chat.load_failed" = "No se pudo cargar esta conversación.";
-"chat.closed_reopen_hint" = "Esta conversación está cerrada — envía un mensaje para reabrirla.";
+"chat.closed_reopen_hint" = "Esta conversación está cerrada. Envía un mensaje cuando quieras para reabrirla.";
 "chat.push_prompt" = "Activa las notificaciones para avisarte en cuanto respondamos.";
 "chat.push_enable" = "Activar";
 

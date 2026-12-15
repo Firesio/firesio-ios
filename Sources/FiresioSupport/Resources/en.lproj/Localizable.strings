@@ -7,11 +7,11 @@
 "hub.message_count" = "%d messages";
 
 "banner.early.title" = "We're building %@ with you";
-"banner.early.body" = "%@ is brand new — missing a feature or have an idea? Message us here and we'll build it for you.";
+"banner.early.body" = "%@ is brand new. Missing a feature or have an idea? Message us here and we'll build it for you.";
 "banner.early.cta" = "Request a feature";
 
 "row.title" = "Help & Feature Requests";
-"row.subtitle" = "New app — missing something? Tell us and we'll build it";
+"row.subtitle" = "New app. Missing something? Tell us and we'll build it.";
 
 "category.feature_request.title" = "Feature Idea";
 "category.feature_request.subtitle" = "Tell us what to build next";
@@ -41,14 +41,14 @@
 "compose.add_more_screenshots" = "Add more screenshots";
 "compose.email_header" = "Email (optional)";
 "compose.email_placeholder" = "Reply email (optional)";
-"compose.privacy_note" = "We automatically attach your app version, iOS version, and device model — never your private content.";
+"compose.privacy_note" = "We automatically attach your app version, iOS version, and device model. Your private content is never sent.";
 
 "chat.default_title" = "Support";
 "chat.team_name" = "%@ Team";
 "chat.you" = "You";
 "chat.reply_placeholder" = "Write a message...";
 "chat.load_failed" = "Could not load this conversation.";
-"chat.closed_reopen_hint" = "This conversation is closed — send a message anytime to reopen it.";
+"chat.closed_reopen_hint" = "This conversation is closed. Send a message anytime to reopen it.";
 "chat.push_prompt" = "Turn on notifications so we can alert you as soon as we reply.";
 "chat.push_enable" = "Enable";
 

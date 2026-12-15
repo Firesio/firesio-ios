@@ -32,9 +32,17 @@ struct FiresioSupportTests {
         #expect(!mine.hasUnreadReply)
     }
 
-    @Test("resolves localized package strings from Bundle.module")
+    @Test("resolves localized package strings from Bundle.module without em dashes")
     func localizationResolves() {
-        #expect(SupportStrings.text("hub.title") != "hub.title")
+        let keys = [
+            "hub.title", "banner.early.body", "row.subtitle",
+            "compose.privacy_note", "chat.closed_reopen_hint",
+        ]
+        for key in keys {
+            let value = SupportStrings.text(key)
+            #expect(value != key)
+            #expect(!value.contains("—"))
+        }
         #expect(SupportCategory.featureRequest.title != "category.feature_request.title")
     }
 }
