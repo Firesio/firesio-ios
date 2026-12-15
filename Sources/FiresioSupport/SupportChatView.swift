@@ -1,3 +1,4 @@
+import FiresioNotifications
 import PhotosUI
 import SwiftUI
 #if canImport(UIKit)
@@ -20,13 +21,18 @@ public struct SupportChatView: View {
     @State private var pendingPhoto: Data?
     @State private var sending = false
     @State private var sendError: SupportFailure?
-    @State private var showPushPriming = false
+    @State private var permissionManager: NotificationPermissionManager
     @State private var lightboxImage: LightboxPayload?
 
     public init(controller: SupportController, ticketId: String, initialSubject: String = "") {
         self.controller = controller
         self.ticketId = ticketId
         self.initialSubject = initialSubject
+        _permissionManager = State(
+            initialValue: NotificationPermissionManager(
+                onRequestAuthorization: controller.onRequestPushPermission
+            )
+        )
     }
 
     private var navTitle: String {
@@ -42,8 +48,21 @@ public struct SupportChatView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
-                    if showPushPriming {
-                        pushPrimingBanner
+                    if controller.onRequestPushPermission != nil {
+                        NotificationPermissionCard(
+                            manager: permissionManager,
+                            mode: .contextualBanner,
+                            theme: NotificationTheme(
+                                accent: controller.theme.accent,
+                                onAccent: controller.theme.outgoingText,
+                                card: controller.theme.card,
+                                primaryText: controller.theme.incomingText,
+                                secondaryText: controller.theme.secondaryText,
+                                danger: controller.theme.danger
+                            ),
+                            promptTitle: SupportStrings.text("chat.push_prompt"),
+                            promptSubtitle: nil
+                        )
                     }
                     if let thread {
                         if let category = thread.ticket.resolvedCategory {
@@ -100,7 +119,6 @@ public struct SupportChatView: View {
         }
         .task {
             await load()
-            await evaluatePushPriming()
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await load() } }
@@ -123,37 +141,6 @@ public struct SupportChatView: View {
         .sheet(item: $lightboxImage) { payload in
             AttachmentLightboxView(data: payload.data, filename: payload.filename)
         }
-    }
-
-    private var pushPrimingBanner: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "bell.badge.fill")
-                .foregroundStyle(controller.theme.accent)
-            Text(SupportStrings.text("chat.push_prompt"))
-                .font(.caption)
-                .foregroundStyle(.primary)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 4)
-            Button(SupportStrings.text("chat.push_enable")) {
-                Task {
-                    guard let requestPush = controller.onRequestPushPermission else { return }
-                    _ = await requestPush()
-                    await evaluatePushPriming()
-                }
-            }
-            .font(.caption.weight(.semibold))
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(controller.theme.accent, in: Capsule())
-            .foregroundStyle(controller.theme.outgoingText)
-            .buttonStyle(.plain)
-        }
-        .padding(12)
-        .background(controller.theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(controller.theme.accent.opacity(0.25), lineWidth: 1)
-        )
     }
 
     private func topicBanner(category: SupportCategory, isClosed: Bool) -> some View {
@@ -337,15 +324,6 @@ public struct SupportChatView: View {
         case .failure:
             if thread == nil { loadError = true }
         }
-    }
-
-    private func evaluatePushPriming() async {
-        guard controller.onRequestPushPermission != nil else {
-            showPushPriming = false
-            return
-        }
-        let status = await controller.notificationAuthorizationStatus()
-        showPushPriming = status == .notDetermined
     }
 
     private func sendReply() async {

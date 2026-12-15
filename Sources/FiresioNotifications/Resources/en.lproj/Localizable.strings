@@ -1,0 +1,13 @@
+"permission.status.title" = "Push & Reminders";
+"permission.status.enabled" = "Enabled";
+"permission.status.not_enabled" = "Not Enabled";
+"permission.status.disabled" = "Disabled";
+"permission.cta.enable" = "Enable Notifications";
+"permission.cta.open_settings" = "Open iOS Settings";
+"permission.banner.title" = "Turn on notifications";
+"permission.banner.subtitle" = "Get notified right away when updates arrive.";
+"permission.denied.title" = "Notifications are turned off";
+"permission.denied.subtitle" = "Allow notifications in iOS Settings so important alerts reach you.";
+"preferences.mandatory_badge" = "Required";
+"preferences.save_failed" = "Could not save this preference. Please try again.";
+"preferences.retry" = "Retry";

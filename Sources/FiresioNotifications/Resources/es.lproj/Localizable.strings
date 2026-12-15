@@ -1,0 +1,13 @@
+"permission.status.title" = "Notificaciones y recordatorios";
+"permission.status.enabled" = "Activadas";
+"permission.status.not_enabled" = "Sin activar";
+"permission.status.disabled" = "Desactivadas";
+"permission.cta.enable" = "Activar notificaciones";
+"permission.cta.open_settings" = "Abrir Ajustes de iOS";
+"permission.banner.title" = "Activa las notificaciones";
+"permission.banner.subtitle" = "Recibe avisos al instante cuando lleguen novedades.";
+"permission.denied.title" = "Notificaciones desactivadas";
+"permission.denied.subtitle" = "Permite las notificaciones en los Ajustes de iOS para recibir avisos importantes.";
+"preferences.mandatory_badge" = "Obligatorio";
+"preferences.save_failed" = "No se pudo guardar esta preferencia. Inténtalo de nuevo.";
+"preferences.retry" = "Reintentar";

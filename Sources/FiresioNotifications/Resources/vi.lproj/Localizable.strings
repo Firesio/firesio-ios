@@ -1,0 +1,13 @@
+"permission.status.title" = "Thông báo & nhắc nhở";
+"permission.status.enabled" = "Đang bật";
+"permission.status.not_enabled" = "Chưa bật";
+"permission.status.disabled" = "Đang tắt";
+"permission.cta.enable" = "Bật thông báo";
+"permission.cta.open_settings" = "Mở Cài đặt iOS";
+"permission.banner.title" = "Bật thông báo";
+"permission.banner.subtitle" = "Nhận thông báo ngay lập tức khi có cập nhật mới.";
+"permission.denied.title" = "Thông báo đang bị tắt";
+"permission.denied.subtitle" = "Cho phép thông báo trong Cài đặt iOS để không bỏ lỡ các cập nhật quan trọng.";
+"preferences.mandatory_badge" = "Bắt buộc";
+"preferences.save_failed" = "Không thể lưu tùy chọn này. Vui lòng thử lại.";
+"preferences.retry" = "Thử lại";

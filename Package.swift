@@ -10,10 +10,21 @@ let package = Package(
     ],
     products: [
         .library(name: "FiresioSupport", targets: ["FiresioSupport"]),
+        .library(name: "FiresioNotifications", targets: ["FiresioNotifications"]),
     ],
     targets: [
         .target(
+            name: "FiresioNotifications",
+            resources: [
+                .process("Resources"),
+            ],
+            swiftSettings: [
+                .swiftLanguageMode(.v6),
+            ]
+        ),
+        .target(
             name: "FiresioSupport",
+            dependencies: ["FiresioNotifications"],
             resources: [
                 .process("Resources"),
             ],
@@ -23,7 +34,7 @@ let package = Package(
         ),
         .testTarget(
             name: "FiresioSupportTests",
-            dependencies: ["FiresioSupport"],
+            dependencies: ["FiresioSupport", "FiresioNotifications"],
             swiftSettings: [
                 .swiftLanguageMode(.v6),
             ]
