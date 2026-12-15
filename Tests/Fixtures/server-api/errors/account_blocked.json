@@ -1,0 +1,16 @@
+{
+  "description": "403 account_blocked: Blocked by the app or by the portal's kill switch: the Blocked screen, with a way to support to appeal.",
+  "response": {
+    "status": 403,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "code": "account_blocked",
+      "message": "The account is blocked",
+      "requestId": "req_fixture_0001"
+    }
+  }
+}

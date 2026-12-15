@@ -1,0 +1,25 @@
+{
+  "description": "POST /api/v1/news: the feed is GET only (dismiss is POST /api/v1/news/{id}/dismiss).",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/news",
+    "headers": {
+      "authorization": "Bearer token-u1",
+      "x-request-id": "req_fixture_0001"
+    }
+  },
+  "response": {
+    "status": 405,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001",
+      "allow": "GET"
+    },
+    "body": {
+      "code": "method_not_allowed",
+      "message": "This path takes GET",
+      "requestId": "req_fixture_0001"
+    }
+  }
+}

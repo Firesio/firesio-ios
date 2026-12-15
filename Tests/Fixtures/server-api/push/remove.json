@@ -1,0 +1,22 @@
+{
+  "description": "DELETE /api/v1/push/token: this phone stops taking push. The same answer when the token is not the caller's or was already removed.",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/push/token",
+    "headers": {
+      "authorization": "Bearer token-u1",
+      "content-type": "application/json",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "token": "aaaaaaaa0123456789abcdef0123456789abcdef0123456789abcdefbbbbbbbb"
+    }
+  },
+  "response": {
+    "status": 204,
+    "headers": {
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001"
+    }
+  }
+}

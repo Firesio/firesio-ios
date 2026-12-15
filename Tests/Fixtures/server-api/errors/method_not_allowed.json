@@ -1,0 +1,16 @@
+{
+  "description": "405 method_not_allowed: The path exists, not with this method.",
+  "response": {
+    "status": 405,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001",
+      "allow": "GET, POST"
+    },
+    "body": {
+      "code": "method_not_allowed",
+      "requestId": "req_fixture_0001"
+    }
+  }
+}

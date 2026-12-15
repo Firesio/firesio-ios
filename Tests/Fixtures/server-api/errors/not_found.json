@@ -1,0 +1,15 @@
+{
+  "description": "404 not_found: Nothing there.",
+  "response": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "code": "not_found",
+      "requestId": "req_fixture_0001"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "description": "POST /auth/anonymous with an App Attest key that already made an account: 409 key_taken (one account per key; the phone keeps its key id and session).",
+  "response": {
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "code": "key_taken",
+      "message": "This key already has an account",
+      "requestId": "req_fixture_0001"
+    }
+  }
+}

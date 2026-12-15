@@ -1,0 +1,25 @@
+{
+  "description": "readJson: a content-type that is not JSON is 400 invalid_request (415 is not a code of the API).",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sample",
+    "headers": {
+      "content-type": "text/plain",
+      "x-request-id": "req_fixture_0001"
+    },
+    "bodyText": "{\"name\":\"Ada\"}"
+  },
+  "response": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "code": "invalid_request",
+      "message": "Content-Type must be application/json",
+      "requestId": "req_fixture_0001"
+    }
+  }
+}

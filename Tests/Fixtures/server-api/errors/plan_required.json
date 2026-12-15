@@ -1,0 +1,19 @@
+{
+  "description": "402 plan_required: The feature needs a higher plan (details.feature): open the paywall.",
+  "response": {
+    "status": 402,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "code": "plan_required",
+      "message": "The plan does not include this feature",
+      "requestId": "req_fixture_0001",
+      "details": {
+        "feature": "exports"
+      }
+    }
+  }
+}

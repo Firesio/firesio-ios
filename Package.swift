@@ -105,5 +105,15 @@ let package = Package(
             dependencies: ["FiresioNews", "FiresioCore", "FiresioTestSupport"],
             swiftSettings: swift6
         ),
+        // Every JSON sample of the server's phone API (Tests/Fixtures, scripts/sync-fixtures.sh)
+        // read by the client that owns its endpoint.
+        .testTarget(
+            name: "FiresioContractTests",
+            dependencies: [
+                "FiresioCore", "FiresioAuth", "FiresioBilling", "FiresioDiagnostics", "FiresioNews",
+                "FiresioNotifications", "FiresioTestSupport",
+            ],
+            swiftSettings: swift6
+        ),
     ]
 )

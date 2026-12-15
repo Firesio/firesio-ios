@@ -1,0 +1,16 @@
+{
+  "description": "GET /api/v1/me for a blocked account (by the app or the portal): 403 account_blocked.",
+  "response": {
+    "status": 403,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "code": "account_blocked",
+      "message": "This account is blocked",
+      "requestId": "req_fixture_0001"
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "description": "503 unavailable: A dependency is down for a while (retry-after): retry later.",
+  "response": {
+    "status": 503,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001",
+      "retry-after": "60"
+    },
+    "body": {
+      "code": "unavailable",
+      "message": "A dependency is unavailable",
+      "requestId": "req_fixture_0001"
+    }
+  }
+}

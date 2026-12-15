@@ -1,0 +1,16 @@
+{
+  "description": "POST /auth/refresh with a refresh token another call rotated a moment ago (two refreshes at once, or a retry): 409 refresh_conflict, NOT 401. The session is not lost: the call that won holds the new pair.",
+  "response": {
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "code": "refresh_conflict",
+      "message": "This refresh token was just used by another call",
+      "requestId": "req_fixture_0001"
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "description": "An account the app (or the portal's kill switch) blocked is served nothing: 403 account_blocked.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/billing",
+    "headers": {
+      "authorization": "Bearer token-blocked",
+      "x-request-id": "req_fixture_0001"
+    }
+  },
+  "response": {
+    "status": 403,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "code": "account_blocked",
+      "message": "This account is blocked",
+      "requestId": "req_fixture_0001"
+    }
+  }
+}

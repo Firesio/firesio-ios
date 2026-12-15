@@ -1,0 +1,25 @@
+{
+  "description": "GET /api/v1/push/token: the path takes PUT and DELETE.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/push/token",
+    "headers": {
+      "authorization": "Bearer token-u1",
+      "x-request-id": "req_fixture_0001"
+    }
+  },
+  "response": {
+    "status": 405,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001",
+      "allow": "PUT, DELETE"
+    },
+    "body": {
+      "code": "method_not_allowed",
+      "message": "This path takes PUT, DELETE",
+      "requestId": "req_fixture_0001"
+    }
+  }
+}

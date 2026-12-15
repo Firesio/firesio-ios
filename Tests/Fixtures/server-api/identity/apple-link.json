@@ -1,0 +1,33 @@
+{
+  "description": "POST /auth/apple { identityToken, nonce (RAW: the server hashes it and compares the token's nonce claim), mode: link, displayName? } with the bearer of an anonymous session: the Apple ID is linked to the same account, linked: true, and a new pair replaces the device's old one.",
+  "response": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "account": {
+        "id": "3f1b6c1e-8a52-4d0e-9a3c-5b1f2a7d9e40",
+        "authType": "apple",
+        "displayName": "Una",
+        "createdAt": 1765800000000
+      },
+      "accessToken": "sample_q8tERV1nqQ5AUixgFJ6n1oRKzVpeXSf68dv7iE4x_No",
+      "accessExpiresAt": 1765886400000,
+      "refreshToken": "sample_r_ltGy033Y2rhauUL_jYVvAUVO4O8TAgw1lmmzYx6z_pg",
+      "refreshExpiresAt": 1781352000000,
+      "extra": {},
+      "linked": true
+    }
+  },
+  "ignore": [
+    "body.account.id",
+    "body.account.createdAt",
+    "body.accessToken",
+    "body.accessExpiresAt",
+    "body.refreshToken",
+    "body.refreshExpiresAt"
+  ]
+}

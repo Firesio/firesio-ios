@@ -1,0 +1,28 @@
+{
+  "description": "versionGate with MIN_SUPPORTED_BUILD 42: X-App-Build below it is 426 update_required with details.minBuild.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/me",
+    "headers": {
+      "x-app-build": "41",
+      "x-app-version": "1.3.0",
+      "x-request-id": "req_fixture_0001"
+    }
+  },
+  "response": {
+    "status": 426,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "code": "update_required",
+      "message": "This build of the app is no longer supported",
+      "requestId": "req_fixture_0001",
+      "details": {
+        "minBuild": 42
+      }
+    }
+  }
+}

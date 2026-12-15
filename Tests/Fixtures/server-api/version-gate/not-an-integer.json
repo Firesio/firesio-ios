@@ -1,0 +1,27 @@
+{
+  "description": "versionGate with MIN_SUPPORTED_BUILD 42: an X-App-Build that is not an integer is refused like an old build.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/auth/refresh",
+    "headers": {
+      "x-app-build": "1.4",
+      "x-request-id": "req_fixture_0001"
+    }
+  },
+  "response": {
+    "status": 426,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "code": "update_required",
+      "message": "This build of the app is no longer supported",
+      "requestId": "req_fixture_0001",
+      "details": {
+        "minBuild": 42
+      }
+    }
+  }
+}

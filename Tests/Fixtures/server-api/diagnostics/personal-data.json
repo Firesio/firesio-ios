@@ -1,0 +1,42 @@
+{
+  "description": "A summary that holds an email address (the summary is about the code): 400.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/diagnostics",
+    "headers": {
+      "authorization": "Bearer token-u1",
+      "content-type": "application/json",
+      "x-request-id": "req_fixture_0001",
+      "x-app-version": "1.4.0",
+      "x-app-build": "142"
+    },
+    "body": {
+      "kind": "crash",
+      "signature": "3f9a1c0e7b2d4a68c51e09f7d2b6a334",
+      "summary": "Login failed for ana@example.com",
+      "osVersion": "iOS 18.2 (22C152)",
+      "device": "iPhone16,2"
+    }
+  },
+  "response": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "code": "invalid_request",
+      "message": "Body does not match the schema",
+      "requestId": "req_fixture_0001",
+      "details": {
+        "issues": [
+          {
+            "path": "summary",
+            "code": "custom"
+          }
+        ]
+      }
+    }
+  }
+}

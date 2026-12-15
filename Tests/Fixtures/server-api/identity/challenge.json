@@ -1,0 +1,26 @@
+{
+  "description": "POST /auth/challenge, sent with no body: a one-time challenge for App Attest, valid five minutes (expiresAt, epoch ms). The server keeps only its hash.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/auth/challenge",
+    "headers": {
+      "x-request-id": "req_fixture_0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "challenge": "<random base64url, 43 characters>",
+      "expiresAt": 1765800300000
+    }
+  },
+  "ignore": [
+    "body.challenge",
+    "body.expiresAt"
+  ]
+}

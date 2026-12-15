@@ -1,0 +1,29 @@
+{
+  "description": "No access token: the 401 comes from authenticate (the identity feature).",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/push/token",
+    "headers": {
+      "content-type": "application/json",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "token": "aaaaaaaa0123456789abcdef0123456789abcdef0123456789abcdefbbbbbbbb",
+      "environment": "production"
+    }
+  },
+  "response": {
+    "status": 401,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001",
+      "www-authenticate": "Bearer"
+    },
+    "body": {
+      "code": "unauthorized",
+      "message": "The access token is missing, wrong or expired",
+      "requestId": "req_fixture_0001"
+    }
+  }
+}

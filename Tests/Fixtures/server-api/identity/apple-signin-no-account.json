@@ -1,0 +1,16 @@
+{
+  "description": "POST /auth/apple { mode: signin } with an Apple ID no account has: 404 no_account (the phone may offer auto instead).",
+  "response": {
+    "status": 404,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "code": "no_account",
+      "message": "No account is linked to this Apple ID",
+      "requestId": "req_fixture_0001"
+    }
+  }
+}

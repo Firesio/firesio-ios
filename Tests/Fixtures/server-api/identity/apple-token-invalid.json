@@ -1,0 +1,17 @@
+{
+  "description": "POST /auth/apple whose identity token does not hold (signature, audience, nonce, expiry) or was used already: 401 apple_token_invalid.",
+  "response": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8",
+      "www-authenticate": "Bearer",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "code": "apple_token_invalid",
+      "message": "The identity token does not hold",
+      "requestId": "req_fixture_0001"
+    }
+  }
+}

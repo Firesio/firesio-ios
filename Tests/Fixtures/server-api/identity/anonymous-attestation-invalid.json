@@ -1,0 +1,17 @@
+{
+  "description": "POST /auth/anonymous whose attestation does not hold (here 'AAAA'); the challenge is spent anyway. 401 attestation_invalid: ask a new challenge before trying again.",
+  "response": {
+    "status": 401,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8",
+      "www-authenticate": "Bearer",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "code": "attestation_invalid",
+      "message": "The attestation does not hold",
+      "requestId": "req_fixture_0001"
+    }
+  }
+}

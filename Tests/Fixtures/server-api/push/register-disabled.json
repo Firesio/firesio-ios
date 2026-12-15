@@ -1,0 +1,27 @@
+{
+  "description": "PUT /api/v1/push/token on a server without the APNs key (or whose app switched push off for the account): the phone is kept, and enabled false tells the app to show its notifications itself.",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/push/token",
+    "headers": {
+      "authorization": "Bearer token-u1",
+      "content-type": "application/json",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "token": "aaaaaaaa0123456789abcdef0123456789abcdef0123456789abcdefbbbbbbbb",
+      "environment": "sandbox"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "enabled": false
+    }
+  }
+}

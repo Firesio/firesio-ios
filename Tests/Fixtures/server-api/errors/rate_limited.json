@@ -1,0 +1,17 @@
+{
+  "description": "429 rate_limited: Rate limited: wait retry-after seconds.",
+  "response": {
+    "status": 429,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001",
+      "retry-after": "30"
+    },
+    "body": {
+      "code": "rate_limited",
+      "message": "Too many requests",
+      "requestId": "req_fixture_0001"
+    }
+  }
+}

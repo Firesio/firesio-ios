@@ -1,0 +1,18 @@
+{
+  "description": "POST /api/v1/news/{id}/dismiss: the account will not see the item again. Dismissing twice, or an item that is not there, is the same 204.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/news/0b7e5d1c-4f2a-4c8e-9a3b-6d1f2e3a4b5c/dismiss",
+    "headers": {
+      "authorization": "Bearer token-u1",
+      "x-request-id": "req_fixture_0001"
+    }
+  },
+  "response": {
+    "status": 204,
+    "headers": {
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001"
+    }
+  }
+}

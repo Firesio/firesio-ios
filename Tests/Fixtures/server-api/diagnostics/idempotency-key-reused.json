@@ -1,0 +1,35 @@
+{
+  "description": "An Idempotency-Key already sent with another report: 409 idempotency_key_reused (an app's own 409 code).",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/diagnostics",
+    "headers": {
+      "authorization": "Bearer token-u1",
+      "content-type": "application/json",
+      "x-request-id": "req_fixture_0001",
+      "x-app-version": "1.4.0",
+      "x-app-build": "142",
+      "idempotency-key": "diag-0001"
+    },
+    "body": {
+      "kind": "hang",
+      "signature": "3f9a1c0e7b2d4a68c51e09f7d2b6a334",
+      "summary": "EXC_BAD_ACCESS (SIGSEGV) KERN_INVALID_ADDRESS\nSample 0x1a2b3c > SampleKit 0x4d5e > UIKitCore 0x9f00",
+      "osVersion": "iOS 18.2 (22C152)",
+      "device": "iPhone16,2"
+    }
+  },
+  "response": {
+    "status": 409,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "code": "idempotency_key_reused",
+      "message": "This Idempotency-Key was sent with another report",
+      "requestId": "req_fixture_0001"
+    }
+  }
+}

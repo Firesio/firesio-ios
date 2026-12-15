@@ -1,0 +1,28 @@
+{
+  "description": "POST /api/v1/billing/restore on a server that does not list appStoreFeature.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/billing/restore",
+    "headers": {
+      "authorization": "Bearer token-u1",
+      "content-type": "application/json",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "signedTransactions": []
+    }
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "code": "not_found",
+      "message": "This app does not restore purchases",
+      "requestId": "req_fixture_0001"
+    }
+  }
+}

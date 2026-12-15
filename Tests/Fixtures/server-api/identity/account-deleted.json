@@ -1,0 +1,14 @@
+{
+  "description": "DELETE /api/v1/account { confirm: true, appleAuthorizationCode? } with the bearer: Apple's grant is revoked when a code is sent (a failure never blocks), then the account and everything kept for it are deleted. 202.",
+  "response": {
+    "status": 202,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "status": "deleted"
+    }
+  }
+}

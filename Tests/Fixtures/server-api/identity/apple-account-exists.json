@@ -1,0 +1,16 @@
+{
+  "description": "POST /auth/apple { mode: link } with an Apple ID another account already has: 409 account_exists.",
+  "response": {
+    "status": 409,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "code": "account_exists",
+      "message": "Another account already has this Apple ID",
+      "requestId": "req_fixture_0001"
+    }
+  }
+}

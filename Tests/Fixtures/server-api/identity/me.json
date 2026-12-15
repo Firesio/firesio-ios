@@ -1,0 +1,24 @@
+{
+  "description": "GET /api/v1/me with the bearer: the account and what the app adds (extra).",
+  "response": {
+    "status": 200,
+    "headers": {
+      "cache-control": "no-store",
+      "content-type": "application/json; charset=utf-8",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "account": {
+        "id": "3f1b6c1e-8a52-4d0e-9a3c-5b1f2a7d9e40",
+        "authType": "anonymous",
+        "displayName": null,
+        "createdAt": 1765800000000
+      },
+      "extra": {}
+    }
+  },
+  "ignore": [
+    "body.account.id",
+    "body.account.createdAt"
+  ]
+}

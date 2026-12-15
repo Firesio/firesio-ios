@@ -1,0 +1,19 @@
+{
+  "description": "413 request_too_large: The body is over the limit.",
+  "response": {
+    "status": 413,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "code": "request_too_large",
+      "message": "Body is larger than the limit",
+      "requestId": "req_fixture_0001",
+      "details": {
+        "maxBytes": 65536
+      }
+    }
+  }
+}

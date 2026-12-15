@@ -1,0 +1,28 @@
+{
+  "description": "DELETE /account without a bearer token: 401.",
+  "request": {
+    "method": "DELETE",
+    "path": "/api/v1/account",
+    "headers": {
+      "content-type": "application/json",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "confirm": true
+    }
+  },
+  "response": {
+    "status": 401,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001",
+      "www-authenticate": "Bearer"
+    },
+    "body": {
+      "code": "unauthorized",
+      "message": "Missing bearer token",
+      "requestId": "req_fixture_0001"
+    }
+  }
+}

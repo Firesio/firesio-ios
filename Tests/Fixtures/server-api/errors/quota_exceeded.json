@@ -1,0 +1,19 @@
+{
+  "description": "429 quota_exceeded: The plan's allowance is used up (details.feature): open the paywall.",
+  "response": {
+    "status": 429,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "code": "quota_exceeded",
+      "message": "The plan's quota is used up",
+      "requestId": "req_fixture_0001",
+      "details": {
+        "feature": "ai_credits"
+      }
+    }
+  }
+}

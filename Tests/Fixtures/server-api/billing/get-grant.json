@@ -1,0 +1,69 @@
+{
+  "description": "GET /api/v1/billing of an account staff gave Pro for 30 days: source grant, periodEndsAt is the gift's end, no subscription (state none).",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/billing",
+    "headers": {
+      "authorization": "Bearer token-u3",
+      "x-request-id": "req_fixture_0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "plan": {
+        "handle": "pro",
+        "name": "Pro"
+      },
+      "source": "grant",
+      "state": "none",
+      "environment": "production",
+      "periodEndsAt": 0,
+      "willRenew": null,
+      "features": {
+        "exports": {
+          "kind": "capability",
+          "allowed": true,
+          "limit": null,
+          "used": null,
+          "resetsAt": null
+        },
+        "projects": {
+          "kind": "capacity",
+          "allowed": true,
+          "limit": null,
+          "used": 3,
+          "resetsAt": null
+        },
+        "aiRequests": {
+          "kind": "quota",
+          "allowed": true,
+          "limit": 100,
+          "used": 0,
+          "resetsAt": 0
+        },
+        "sms": {
+          "kind": "metered",
+          "allowed": true,
+          "limit": null,
+          "used": null,
+          "resetsAt": null
+        }
+      },
+      "evaluatedAt": 0,
+      "extra": {
+        "packCredits": 30
+      }
+    }
+  },
+  "ignore": [
+    "body.evaluatedAt",
+    "body.periodEndsAt",
+    "body.features.aiRequests.resetsAt"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "description": "A body over 8 KiB (the test sends a summary of 9000 characters as account u1, x-request-id req_fixture_0001; too big to store here): 413.",
+  "response": {
+    "status": 413,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "code": "request_too_large",
+      "message": "Body is larger than the limit",
+      "requestId": "req_fixture_0001",
+      "details": {
+        "maxBytes": 8192
+      }
+    }
+  }
+}

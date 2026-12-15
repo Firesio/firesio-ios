@@ -1,0 +1,27 @@
+{
+  "description": "versionGate with MIN_SUPPORTED_BUILD 42: no X-App-Build is refused too. The request sends no x-request-id, so the server mints one: its value is ignored.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/billing"
+  },
+  "response": {
+    "status": 426,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "<minted>"
+    },
+    "body": {
+      "code": "update_required",
+      "message": "This build of the app is no longer supported",
+      "requestId": "<minted>",
+      "details": {
+        "minBuild": 42
+      }
+    }
+  },
+  "ignore": [
+    "body.requestId",
+    "headers.x-request-id"
+  ]
+}

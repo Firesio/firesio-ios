@@ -1,0 +1,16 @@
+{
+  "description": "400 invalid_request: The body or a parameter is wrong: a programming error, logged.",
+  "response": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "code": "invalid_request",
+      "message": "Body does not match the schema",
+      "requestId": "req_fixture_0001"
+    }
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "description": "POST /api/v1/billing/restore with a body that is not { signedTransactions: string[] } (at most 100, no other key).",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/billing/restore",
+    "headers": {
+      "authorization": "Bearer token-u1",
+      "content-type": "application/json",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "transactions": [
+        "x"
+      ]
+    }
+  },
+  "response": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "code": "invalid_request",
+      "message": "Body does not match the schema",
+      "requestId": "req_fixture_0001",
+      "details": {
+        "issues": [
+          {
+            "path": "signedTransactions",
+            "code": "invalid_type"
+          },
+          {
+            "path": "",
+            "code": "unrecognized_keys"
+          }
+        ]
+      }
+    }
+  }
+}

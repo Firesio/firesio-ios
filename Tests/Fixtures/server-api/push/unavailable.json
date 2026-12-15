@@ -1,0 +1,30 @@
+{
+  "description": "The phone could not be saved (the database failed): 503, try again after retry-after seconds.",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/push/token",
+    "headers": {
+      "authorization": "Bearer token-u1",
+      "content-type": "application/json",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "token": "aaaaaaaa0123456789abcdef0123456789abcdef0123456789abcdefbbbbbbbb",
+      "environment": "production"
+    }
+  },
+  "response": {
+    "status": 503,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001",
+      "retry-after": "30"
+    },
+    "body": {
+      "code": "unavailable",
+      "message": "The device could not be saved",
+      "requestId": "req_fixture_0001"
+    }
+  }
+}

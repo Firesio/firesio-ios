@@ -1,0 +1,16 @@
+{
+  "description": "409 key_taken: A conflict: 409 carries the app's own code (key_taken, account_exists, ...); a client acts on the code it knows, else on the status.",
+  "response": {
+    "status": 409,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "code": "key_taken",
+      "message": "This key already has an account",
+      "requestId": "req_fixture_0001"
+    }
+  }
+}

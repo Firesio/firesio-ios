@@ -1,0 +1,25 @@
+{
+  "description": "readJson: a body that is not JSON is 400 invalid_request.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sample",
+    "headers": {
+      "content-type": "application/json",
+      "x-request-id": "req_fixture_0001"
+    },
+    "bodyText": "{\"name\":"
+  },
+  "response": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "code": "invalid_request",
+      "message": "Body is not valid JSON",
+      "requestId": "req_fixture_0001"
+    }
+  }
+}

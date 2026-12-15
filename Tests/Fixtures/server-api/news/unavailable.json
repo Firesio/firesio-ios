@@ -1,0 +1,25 @@
+{
+  "description": "The news could not be read (the database failed): 503, try again after retry-after seconds.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/news",
+    "headers": {
+      "authorization": "Bearer token-u1",
+      "x-request-id": "req_fixture_0001"
+    }
+  },
+  "response": {
+    "status": 503,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001",
+      "retry-after": "30"
+    },
+    "body": {
+      "code": "unavailable",
+      "message": "The news could not be read",
+      "requestId": "req_fixture_0001"
+    }
+  }
+}

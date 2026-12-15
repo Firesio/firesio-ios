@@ -1,0 +1,31 @@
+{
+  "description": "POST /auth/anonymous on a deploy without APPLE_TEAM_ID or a bundle id: 503 attestation_unavailable, retry in an hour. The challenge is not spent.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/auth/anonymous",
+    "headers": {
+      "content-type": "application/json",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "keyId": "AAAA",
+      "attestation": "AAAA",
+      "challenge": "challenge",
+      "channel": "app_store"
+    }
+  },
+  "response": {
+    "status": 503,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001",
+      "retry-after": "3600"
+    },
+    "body": {
+      "code": "attestation_unavailable",
+      "message": "App Attest is not configured on this server",
+      "requestId": "req_fixture_0001"
+    }
+  }
+}

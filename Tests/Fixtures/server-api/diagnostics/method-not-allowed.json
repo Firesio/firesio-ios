@@ -1,0 +1,27 @@
+{
+  "description": "GET /api/v1/diagnostics: reports are only sent, never read back by a phone.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/diagnostics",
+    "headers": {
+      "authorization": "Bearer token-u1",
+      "x-request-id": "req_fixture_0001",
+      "x-app-version": "1.4.0",
+      "x-app-build": "142"
+    }
+  },
+  "response": {
+    "status": 405,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001",
+      "allow": "POST"
+    },
+    "body": {
+      "code": "method_not_allowed",
+      "message": "This path takes POST",
+      "requestId": "req_fixture_0001"
+    }
+  }
+}

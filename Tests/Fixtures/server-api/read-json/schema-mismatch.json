@@ -1,0 +1,40 @@
+{
+  "description": "readJson: a value the schema refuses is 400 invalid_request; details.issues names each path and zod code, never a value. Schema of the sample: { name: string (min 1), count?: integer }.",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/sample",
+    "headers": {
+      "content-type": "application/json",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "name": 5,
+      "count": 1.5
+    }
+  },
+  "response": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "code": "invalid_request",
+      "message": "Body does not match the schema",
+      "requestId": "req_fixture_0001",
+      "details": {
+        "issues": [
+          {
+            "path": "name",
+            "code": "invalid_type"
+          },
+          {
+            "path": "count",
+            "code": "invalid_type"
+          }
+        ]
+      }
+    }
+  }
+}

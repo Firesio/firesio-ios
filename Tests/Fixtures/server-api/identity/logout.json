@@ -1,0 +1,10 @@
+{
+  "description": "POST /auth/logout with the bearer: the device's session family is revoked. 204, no body.",
+  "response": {
+    "status": 204,
+    "headers": {
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001"
+    }
+  }
+}

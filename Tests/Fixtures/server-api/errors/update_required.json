@@ -1,0 +1,19 @@
+{
+  "description": "426 update_required: X-App-Build is below MIN_SUPPORTED_BUILD (details.minBuild): the ForceUpdate screen.",
+  "response": {
+    "status": 426,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "code": "update_required",
+      "message": "This build of the app is no longer supported",
+      "requestId": "req_fixture_0001",
+      "details": {
+        "minBuild": 42
+      }
+    }
+  }
+}

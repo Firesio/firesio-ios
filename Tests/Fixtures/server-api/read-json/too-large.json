@@ -1,0 +1,19 @@
+{
+  "description": "readJson: a body over the limit (64 KiB by default) is 413 request_too_large with details.maxBytes; the server stops reading at the limit. The request (65537 bytes) is built by the test, not stored here.",
+  "response": {
+    "status": 413,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "code": "request_too_large",
+      "message": "Body is larger than the limit",
+      "requestId": "req_fixture_0001",
+      "details": {
+        "maxBytes": 65536
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "description": "500 internal_error: The server failed: retry later.",
+  "response": {
+    "status": 500,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "code": "internal_error",
+      "requestId": "req_fixture_0001"
+    }
+  }
+}

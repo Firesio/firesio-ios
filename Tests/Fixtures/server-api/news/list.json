@@ -1,0 +1,40 @@
+{
+  "description": "GET /api/v1/news: the published items the account has not dismissed, newest first (at most 3). link is the item's address, left out when it has none; publishedAt is epoch ms. The sample's items: 'Dark mode' with a link, published after 'Faster sync' without one.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/news",
+    "headers": {
+      "authorization": "Bearer token-u1",
+      "x-request-id": "req_fixture_0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "items": [
+        {
+          "id": "x",
+          "title": "Dark mode",
+          "body": "It is here.",
+          "link": "https://example.com/news/dark-mode",
+          "publishedAt": 0
+        },
+        {
+          "id": "x",
+          "title": "Faster sync",
+          "body": "Sync is twice as fast.",
+          "publishedAt": 0
+        }
+      ]
+    }
+  },
+  "ignore": [
+    "body.items.*.id",
+    "body.items.*.publishedAt"
+  ]
+}

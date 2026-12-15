@@ -1,0 +1,46 @@
+{
+  "description": "A token that is not hex digits (32 to 200), an environment that is not production or sandbox, or another key: 400.",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/push/token",
+    "headers": {
+      "authorization": "Bearer token-u1",
+      "content-type": "application/json",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "token": "not-a-token",
+      "environment": "staging",
+      "platform": "ios"
+    }
+  },
+  "response": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "code": "invalid_request",
+      "message": "Body does not match the schema",
+      "requestId": "req_fixture_0001",
+      "details": {
+        "issues": [
+          {
+            "path": "token",
+            "code": "invalid_format"
+          },
+          {
+            "path": "environment",
+            "code": "invalid_value"
+          },
+          {
+            "path": "",
+            "code": "unrecognized_keys"
+          }
+        ]
+      }
+    }
+  }
+}

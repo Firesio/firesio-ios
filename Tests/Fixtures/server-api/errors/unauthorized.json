@@ -1,0 +1,17 @@
+{
+  "description": "401 unauthorized: No token, a wrong one or an expired one: refresh once and retry; a refresh answered 401 means the session is gone.",
+  "response": {
+    "status": 401,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001",
+      "www-authenticate": "Bearer"
+    },
+    "body": {
+      "code": "unauthorized",
+      "message": "Access token expired",
+      "requestId": "req_fixture_0001"
+    }
+  }
+}

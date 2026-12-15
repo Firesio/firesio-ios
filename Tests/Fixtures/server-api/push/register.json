@@ -1,0 +1,27 @@
+{
+  "description": "PUT /api/v1/push/token: this phone takes push. enabled is true: the APNs key is configured and the app's own switch says yes. A token already kept moves to the caller; sending it again changes nothing.",
+  "request": {
+    "method": "PUT",
+    "path": "/api/v1/push/token",
+    "headers": {
+      "authorization": "Bearer token-u1",
+      "content-type": "application/json",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "token": "aaaaaaaa0123456789abcdef0123456789abcdef0123456789abcdefbbbbbbbb",
+      "environment": "production"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "enabled": true
+    }
+  }
+}

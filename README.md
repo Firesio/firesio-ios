@@ -32,8 +32,8 @@ The device's session for `@firesio/app/server/identity` (`/api/v1/auth/*`, `/me`
 
 - `AuthSession` (actor) is the `TokenProvider` of the app's `FiresioHTTPClient`. `bootstrap: .whenNeeded` makes the anonymous account the first time a call needs a session (an app that works offline makes none for a person who never uses the server); `.atLaunch` makes it in `start()`. A bootstrap asks `POST /auth/challenge`, attests a NEW App Attest key over its SHA-256 and sends `POST /auth/anonymous` with `channel` (`AppStoreChannel.detect()`: `sandbox` in Debug, on the simulator and in TestFlight); `key_taken` is retried with a new key; concurrent callers share one bootstrap.
 - A device without App Attest gets `AuthError.attestationUnsupported` (and `AuthEvent.bootstrapFailed`), never an unattested account. For the simulator against a local server started with `DEV_ALLOW_UNATTESTED`, a Debug build may pass `UnattestedDevelopmentAttestor()` (it does not exist in a release build).
-- `refresh()` rotates both tokens and stores them; concurrent refreshes share one call; an access token within `refreshLeeway` (60 s) of its expiry is refreshed before it is sent. A refresh the server refuses publishes `AuthEvent.sessionLost` and makes NOTHING new: the app offers `signInWithApple(..., mode: .signin)` (or `.auto`), or calls `startNewAccount()` after asking the person.
-- `signInWithApple(_:nonce:mode:)` with `link | signin | auto` returns the session, `linked` and `switchedFrom` (`auto` moved the device to the account that already had the Apple ID). `AppleNonce.make()` gives the raw nonce for the server and its SHA-256 for Apple's request; `AppleIDCredential(_:)` reads `ASAuthorizationAppleIDCredential`. On iOS, `signInWithApple(mode:)` and `AppleAuthorizationSheet` show Apple's sheet themselves.
+- `refresh()` rotates both tokens and stores them; concurrent refreshes share one call; an access token within `refreshLeeway` (60 s) of its expiry is refreshed before it is sent. A refresh the server refuses (401) publishes `AuthEvent.sessionLost` and makes NOTHING new: the app offers `signInWithApple(..., mode: .signin)` (or `.auto`), or calls `startNewAccount()` after asking the person. A 409 `refresh_conflict` (another process sharing the Keychain item rotated the same token within 30 seconds) is never a lost session: the session is read again from the store and used when its refresh token changed, else the refresh is sent once more; a second unexplained conflict fails with `AuthError.refreshConflict` and the session stays.
+- `signInWithApple(_:nonce:mode:)` with `link | signin | auto` returns the session, `linked` and `switchedFrom` (`auto` moved the device to the account that already had the Apple ID); `auto` without a session sends the build's `channel`, so the server classifies the Apple account it makes. `link` fails with `accountExists` (another account has the Apple ID) or `alreadyLinked` (this account has another one). `AppleNonce.make()` gives the raw nonce for the server and its SHA-256 for Apple's request; `AppleIDCredential(_:)` reads `ASAuthorizationAppleIDCredential`. On iOS, `signInWithApple(mode:)` and `AppleAuthorizationSheet` show Apple's sheet themselves.
 - `logout()` revokes the session's family on the server (best effort) and clears the store; `deleteAccount(appleAuthorizationCode:)` sends `{ confirm: true }` with a FRESH Apple code (`AppleAuthorizationSheet().authorizationCode()`, or `deleteAccountAskingApple()` on iOS), and a 401 counts as done (the tokens die with the account). `reloadAccount()` reads `GET /me`.
 - `KeychainSessionStore(service:accessGroup:)`: one item, `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`. Before the first unlock it reports `locked`, and `AuthSession` answers `storeUnreadable` instead of making an account in place of the one it cannot see. A store that refuses to write keeps the session in memory for the run. `InMemorySessionStore` for tests and previews.
 - `events()` streams `accountChanged`, `sessionLost`, `bootstrapFailed`; `AuthStatus` (`@MainActor @Observable`) mirrors them for SwiftUI.
@@ -103,7 +103,7 @@ Crash, hang, CPU and disk-write reports from MetricKit to `POST /api/v1/diagnost
 
 - `MetricKitDiagnostics(reporter:summarizer:)` (iOS only): `start()` subscribes to `MXMetricManager` and sends what an earlier launch kept; each delivery is summarised and queued.
 - `DiagnosticSummarizer`: one `DiagnosticReport` `{ kind, signature, summary, osVersion, device }` per diagnostic. The stack is the attributed thread's, down its heaviest path. `signature` is a SHA-256 of the kind, exception type, signal and top 8 frames: the app's own binaries (`ownBinaries`, the bundle's executable by default) keep their offset, a system frame only its name, so the same crash on every device of one build (and across OS updates) gives the same signature. `summary` holds the exception and signal names, the termination reason, the build and the top frames (binary and offset). Never read: the Objective-C exception message, memory regions, binary UUIDs, the bundle id; file paths, e-mail addresses and long hex addresses are replaced.
-- `DiagnosticsReporter(http:)` (actor): a small queue on disk (Application Support, out of backups, the newest 30), sent oldest first, one report a request. A failure waits with an exponential backoff (`DiagnosticsBackoff`, 30 s doubling to 1 h) or the server's `retry-after` (429, 503), kept on disk; a report refused as it is (400, 413) is dropped; without a session nothing is sent and nothing is lost. Call `flush()` when the app comes back to the foreground.
+- `DiagnosticsReporter(http:)` (actor): a small queue on disk (Application Support, out of backups, the newest 30), sent oldest first, one report a request. Each queued report keeps its own `Idempotency-Key`, so a report sent again after a lost answer counts once. A failure waits with an exponential backoff (`DiagnosticsBackoff`, 30 s doubling to 1 h) or the server's `retry-after` (429, 503), kept on disk; a report refused as it is (400, 413, 409 `idempotency_key_reused`) is dropped; without a session nothing is sent and nothing is lost. Call `flush()` when the app comes back to the foreground.
 - `MetricKitPayload` decodes `jsonRepresentation()`, so summaries are tested on every platform.
 
 ```swift
@@ -138,3 +138,21 @@ swift test
 ```
 
 Tests use swift-testing and a `URLProtocol` fake server (`Tests/FiresioTestSupport`), one host per server so suites run in parallel.
+
+### Contract tests (the server's JSON samples)
+
+`@firesio/app` keeps one JSON sample per answer of its phone API (`src/server/api/fixtures`, format in that folder's README). `Tests/Fixtures/server-api` is a copy of them and `Tests/Fixtures/fixtures.lock` pins where it came from (the `@firesio/app` version, the platform commit when copied from a checkout) and the SHA-256 of every file. `FiresioContractTests` then:
+
+- refuses a copied file that no longer matches its hash, or a file added or removed without the lock (no network);
+- drives, for EVERY sample, the client that owns its endpoint against a fake server answering it: a success decodes into its model, an error into `FiresioAPIError` with its status, code, details and `retry-after`, and the client does what the contract says (426 publishes `updateRequired`, 403 `account_blocked` publishes `accountBlocked`, a 401 on refresh loses the session and a 409 `refresh_conflict` does not, `key_taken` retries with a new key, a 404 dismiss is done, a 400 or 413 diagnostic is dropped, a 429 or 503 waits for `retry-after`);
+- for a sample with a `request`, checks that the client sends that method, path, headers and body, or says why it does not (`RequestDecision` in `Harness.swift`).
+
+A sample with no decision in `ContractCases` fails the run, so a new sample on the server forces a decision here. To update the samples when `@firesio/app` changes the API (a new endpoint, a new answer), refresh the copy and the lock together, then commit both:
+
+```sh
+scripts/sync-fixtures.sh ../platform                      # a platform checkout (records its commit)
+scripts/sync-fixtures.sh path/to/node_modules/@firesio/app # or an installed @firesio/app
+swift test --filter FiresioContractTests
+```
+
+There is no CI workflow for this on purpose: run `swift test` before a tag.

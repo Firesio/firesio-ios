@@ -1,0 +1,68 @@
+{
+  "description": "GET /api/v1/billing of an account on the free plan. The sample's catalogue: exports (capability), projects (capacity the app counts: 3 in use), aiRequests (daily quota on the usage counter: 2 used today), sms (metered); free grants exports false, projects 3, aiRequests 5, sms false. The app's billingExtra adds packCredits. A capacity at its number is not allowed one more.",
+  "request": {
+    "method": "GET",
+    "path": "/api/v1/billing",
+    "headers": {
+      "authorization": "Bearer token-u1",
+      "x-request-id": "req_fixture_0001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-request-id": "req_fixture_0001"
+    },
+    "body": {
+      "plan": {
+        "handle": "free",
+        "name": "Free"
+      },
+      "source": "free",
+      "state": "none",
+      "environment": "production",
+      "periodEndsAt": null,
+      "willRenew": null,
+      "features": {
+        "exports": {
+          "kind": "capability",
+          "allowed": false,
+          "limit": null,
+          "used": null,
+          "resetsAt": null
+        },
+        "projects": {
+          "kind": "capacity",
+          "allowed": false,
+          "limit": 3,
+          "used": 3,
+          "resetsAt": null
+        },
+        "aiRequests": {
+          "kind": "quota",
+          "allowed": true,
+          "limit": 5,
+          "used": 2,
+          "resetsAt": 0
+        },
+        "sms": {
+          "kind": "metered",
+          "allowed": false,
+          "limit": null,
+          "used": null,
+          "resetsAt": null
+        }
+      },
+      "evaluatedAt": 0,
+      "extra": {
+        "packCredits": 30
+      }
+    }
+  },
+  "ignore": [
+    "body.evaluatedAt",
+    "body.features.aiRequests.resetsAt"
+  ]
+}
