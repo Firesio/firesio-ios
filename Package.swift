@@ -14,10 +14,16 @@ let package = Package(
         .library(name: "FiresioCore", targets: ["FiresioCore"]),
         .library(name: "FiresioSupport", targets: ["FiresioSupport"]),
         .library(name: "FiresioNotifications", targets: ["FiresioNotifications"]),
+        .library(name: "FiresioAuth", targets: ["FiresioAuth"]),
     ],
     targets: [
         .target(
             name: "FiresioCore",
+            swiftSettings: swift6
+        ),
+        .target(
+            name: "FiresioAuth",
+            dependencies: ["FiresioCore"],
             swiftSettings: swift6
         ),
         .target(
@@ -46,6 +52,11 @@ let package = Package(
         .testTarget(
             name: "FiresioCoreTests",
             dependencies: ["FiresioCore", "FiresioTestSupport"],
+            swiftSettings: swift6
+        ),
+        .testTarget(
+            name: "FiresioAuthTests",
+            dependencies: ["FiresioAuth", "FiresioCore", "FiresioTestSupport"],
             swiftSettings: swift6
         ),
         .testTarget(
