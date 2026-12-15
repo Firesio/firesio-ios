@@ -1,0 +1,70 @@
+"hub.title" = "Ayuda y sugerencias";
+"hub.topics.header" = "Iniciar conversación";
+"hub.conversations.header" = "Tus conversaciones";
+"hub.unavailable" = "Se necesita conexión a internet para cargar el soporte. Inténtalo de nuevo.";
+"hub.empty.title" = "Aún no hay conversaciones";
+"hub.empty.subtitle" = "Elige un tema arriba para proponer una función, reportar un error o preguntar algo.";
+"hub.message_count" = "%d mensajes";
+
+"banner.early.title" = "Construimos %@ contigo";
+"banner.early.body" = "%@ es muy nueva — ¿te falta alguna función o tienes una idea? Escríbenos aquí y la construiremos para ti.";
+"banner.early.cta" = "Proponer una función";
+
+"row.title" = "Ayuda y sugerencias";
+"row.subtitle" = "App nueva — ¿falta algo? Cuéntanos y lo creamos";
+
+"category.feature_request.title" = "Idea o función";
+"category.feature_request.subtitle" = "Dinos qué construir después";
+"category.feature_request.subject" = "¿Qué función te ayudaría?";
+"category.feature_request.body" = "Cuéntanos cómo la usarías...";
+
+"category.bug.title" = "Reportar error";
+"category.bug.subtitle" = "Algo no funciona bien";
+"category.bug.subject" = "Resumen breve del problema";
+"category.bug.body" = "¿Qué ocurrió y qué esperabas que pasara?";
+
+"category.question.title" = "Hacer pregunta";
+"category.question.subtitle" = "Ayuda con la app";
+"category.question.subject" = "¿En qué podemos ayudarte?";
+"category.question.body" = "Escribe tu pregunta aquí...";
+
+"category.billing.title" = "Facturación";
+"category.billing.subtitle" = "Suscripciones o compras";
+"category.billing.subject" = "Tu consulta de facturación";
+"category.billing.body" = "Cuéntanos qué pasó con tu plan o compra...";
+
+"compose.title" = "Nuevo mensaje";
+"compose.topic" = "Tema";
+"compose.details" = "Detalles";
+"compose.attachments" = "Capturas de pantalla";
+"compose.add_screenshots" = "Añadir capturas";
+"compose.add_more_screenshots" = "Añadir más capturas";
+"compose.email_header" = "Correo (opcional)";
+"compose.email_placeholder" = "Correo para respuesta (opcional)";
+"compose.privacy_note" = "Adjuntamos versión de la app, iOS y modelo de dispositivo — nunca tu contenido privado.";
+
+"chat.default_title" = "Soporte";
+"chat.team_name" = "Equipo %@";
+"chat.you" = "Tú";
+"chat.reply_placeholder" = "Escribe un mensaje...";
+"chat.load_failed" = "No se pudo cargar esta conversación.";
+"chat.closed_reopen_hint" = "Esta conversación está cerrada — envía un mensaje para reabrirla.";
+"chat.push_prompt" = "Activa las notificaciones para avisarte en cuanto respondamos.";
+"chat.push_enable" = "Activar";
+
+"status.new_reply" = "Nueva respuesta";
+"status.replied" = "Respondido";
+"status.waiting" = "Esperando respuesta";
+"status.open" = "Abierta";
+"status.closed" = "Cerrada";
+
+"error.offline" = "Parece que estás sin conexión. Conéctate e inténtalo de nuevo.";
+"error.unavailable" = "El soporte no está disponible en este dispositivo ahora.";
+"error.rate_limited" = "Has enviado varios mensajes recientes. Espera un momento.";
+"error.rejected" = "No se pudo enviar el mensaje. Revisa el texto e inténtalo de nuevo.";
+
+"common.cancel" = "Cancelar";
+"common.send" = "Enviar";
+"common.retry" = "Reintentar";
+"common.done" = "Listo";
+"common.dismiss" = "Cerrar";
