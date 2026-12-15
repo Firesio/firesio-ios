@@ -78,6 +78,23 @@ diagnostics.start()                       // at launch
 Task { await reporter.flush() }           // on scenePhase == .active
 ```
 
+### FiresioNews
+
+The team's news inside the app, written and published from the portal (`@firesio/app/server` `newsFeature`, `GET /api/v1/news`, `POST /api/v1/news/{id}/dismiss`, ticket 60 section 2.4), localized in `en`, `vi`, `es`.
+
+- `NewsClient(http:)`: `list()` and `dismiss(id:)`.
+- `NewsStore(http:)` (`@MainActor`, `@Observable`): `load()` keeps the items shown when it fails; `dismiss(_:)` removes the item at once and puts it back where it was if the server does not take it (`failure` says why); an item the server no longer knows (404) stays dismissed; a second tap while the first runs does nothing.
+- `NewsCard(item:theme:onOpen:onDismiss:)`: title, date, body (plain text), "Learn more" when the item has a link, a dismiss button, in any `FiresioTheme`.
+
+```swift
+@State private var news = NewsStore(http: http)
+
+ForEach(news.items) { item in
+    NewsCard(item: item, theme: theme) { Task { await news.dismiss(item) } }
+}
+.task { await news.load() }
+```
+
 ## Development
 
 ```sh
