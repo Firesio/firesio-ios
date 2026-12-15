@@ -15,6 +15,7 @@ let package = Package(
         .library(name: "FiresioSupport", targets: ["FiresioSupport"]),
         .library(name: "FiresioNotifications", targets: ["FiresioNotifications"]),
         .library(name: "FiresioBilling", targets: ["FiresioBilling"]),
+        .library(name: "FiresioDiagnostics", targets: ["FiresioDiagnostics"]),
     ],
     targets: [
         .target(
@@ -39,6 +40,11 @@ let package = Package(
         ),
         .target(
             name: "FiresioBilling",
+            dependencies: ["FiresioCore"],
+            swiftSettings: swift6
+        ),
+        .target(
+            name: "FiresioDiagnostics",
             dependencies: ["FiresioCore"],
             swiftSettings: swift6
         ),
@@ -67,6 +73,11 @@ let package = Package(
         .testTarget(
             name: "FiresioBillingTests",
             dependencies: ["FiresioBilling", "FiresioCore", "FiresioTestSupport"],
+            swiftSettings: swift6
+        ),
+        .testTarget(
+            name: "FiresioDiagnosticsTests",
+            dependencies: ["FiresioDiagnostics", "FiresioCore", "FiresioTestSupport"],
             swiftSettings: swift6
         ),
     ]

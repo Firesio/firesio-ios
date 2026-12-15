@@ -62,6 +62,22 @@ let reading = await billing.load()   // .live, .cached within the grace, or .una
 if reading.snapshot?.allows("exports") == true { ... }
 ```
 
+### FiresioDiagnostics
+
+Crash, hang, CPU and disk-write reports from MetricKit to `POST /api/v1/diagnostics` (ticket 60 section 2.4), summarised on the device.
+
+- `MetricKitDiagnostics(reporter:summarizer:)` (iOS only): `start()` subscribes to `MXMetricManager` and sends what an earlier launch kept; each delivery is summarised and queued.
+- `DiagnosticSummarizer`: one `DiagnosticReport` `{ kind, signature, summary, osVersion, device }` per diagnostic. The stack is the attributed thread's, down its heaviest path. `signature` is a SHA-256 of the kind, exception type, signal and top 8 frames: the app's own binaries (`ownBinaries`, the bundle's executable by default) keep their offset, a system frame only its name, so the same crash on every device of one build (and across OS updates) gives the same signature. `summary` holds the exception and signal names, the termination reason, the build and the top frames (binary and offset). Never read: the Objective-C exception message, memory regions, binary UUIDs, the bundle id; file paths, e-mail addresses and long hex addresses are replaced.
+- `DiagnosticsReporter(http:)` (actor): a small queue on disk (Application Support, out of backups, the newest 30), sent oldest first, one report a request. A failure waits with an exponential backoff (`DiagnosticsBackoff`, 30 s doubling to 1 h) or the server's `retry-after` (429, 503), kept on disk; a report refused as it is (400, 413) is dropped; without a session nothing is sent and nothing is lost. Call `flush()` when the app comes back to the foreground.
+- `MetricKitPayload` decodes `jsonRepresentation()`, so summaries are tested on every platform.
+
+```swift
+let reporter = DiagnosticsReporter(http: http)
+let diagnostics = MetricKitDiagnostics(reporter: reporter)
+diagnostics.start()                       // at launch
+Task { await reporter.flush() }           // on scenePhase == .active
+```
+
 ## Development
 
 ```sh
