@@ -44,7 +44,7 @@ public struct AppleNonce: Sendable, Equatable {
 
 #if canImport(AuthenticationServices)
 public extension AppleIDCredential {
-    /// The parts of Apple's credential the server needs; `nil` when it carries no identity token.
+    /// Everything Apple's credential gives that the server keeps; `nil` when it carries no identity token.
     init?(_ credential: ASAuthorizationAppleIDCredential) {
         guard let data = credential.identityToken, let token = String(data: data, encoding: .utf8), !token.isEmpty else {
             return nil
@@ -54,8 +54,17 @@ public extension AppleIDCredential {
         self.init(
             identityToken: token,
             authorizationCode: credential.authorizationCode.flatMap { String(data: $0, encoding: .utf8) },
-            displayName: (name?.isEmpty ?? true) ? nil : name
+            displayName: (name?.isEmpty ?? true) ? nil : name,
+            givenName: Self.nonEmpty(credential.fullName?.givenName),
+            familyName: Self.nonEmpty(credential.fullName?.familyName),
+            email: Self.nonEmpty(credential.email),
+            realUserStatus: credential.realUserStatus.rawValue
         )
+    }
+
+    private static func nonEmpty(_ text: String?) -> String? {
+        let trimmed = text?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return (trimmed?.isEmpty ?? true) ? nil : trimmed
     }
 }
 
@@ -81,8 +90,9 @@ public final class AppleAuthorizationSheet: NSObject {
         super.init()
     }
 
-    /// Asks Apple for a credential with `nonce` and `scopes`.
-    public func credential(nonce: AppleNonce, scopes: [ASAuthorization.Scope] = [.fullName]) async throws(AuthError) -> AppleIDCredential {
+    /// Asks Apple for a credential with `nonce` and `scopes` (the name and the address by default:
+    /// Apple gives them only at the first sign-in, and the server keeps them).
+    public func credential(nonce: AppleNonce, scopes: [ASAuthorization.Scope] = [.fullName, .email]) async throws(AuthError) -> AppleIDCredential {
         let request = ASAuthorizationAppleIDProvider().createRequest()
         request.requestedScopes = scopes
         nonce.apply(to: request)

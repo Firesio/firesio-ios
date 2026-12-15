@@ -80,7 +80,8 @@ public final class FakeServer: Sendable {
     public func client(
         tokens: (any TokenProvider)? = nil,
         events: FiresioEvents = FiresioEvents(),
-        acceptLanguage: @escaping @Sendable () -> String = { "en-US" }
+        acceptLanguage: @escaping @Sendable () -> String = { "en-US" },
+        osVersion: @escaping @Sendable () -> String = { "iOS 26.1" }
     ) -> FiresioHTTPClient {
         FiresioHTTPClient(
             configuration: configuration(),
@@ -88,7 +89,8 @@ public final class FakeServer: Sendable {
             events: events,
             session: session,
             timeout: 5,
-            acceptLanguage: acceptLanguage
+            acceptLanguage: acceptLanguage,
+            osVersion: osVersion
         )
     }
 

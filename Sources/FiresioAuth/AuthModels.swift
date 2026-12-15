@@ -134,15 +134,36 @@ public struct AppleSignInOutcome: Sendable, Equatable {
 public struct AppleIDCredential: Sendable, Equatable {
     /// The identity token (a JWT) as text.
     public var identityToken: String
-    /// The one-time authorization code, when Apple gave one (needed to revoke at account deletion).
+    /// The one-time authorization code, when Apple gave one: sent with the sign-in, the server trades
+    /// it for Apple's refresh token and keeps it (encrypted) to revoke the grant at account deletion.
     public var authorizationCode: String?
     /// The person's name as Apple shared it (the first time only), formatted.
     public var displayName: String?
+    /// The name in parts, as Apple shared it (the first time only, with the `.fullName` scope).
+    public var givenName: String?
+    public var familyName: String?
+    /// The address Apple shared (the first time only, with the `.email` scope; maybe a private relay).
+    public var email: String?
+    /// Apple's guess that a real person is signing in (`ASUserDetectionStatus.rawValue`: 0 unsupported,
+    /// 1 unknown, 2 likely real).
+    public var realUserStatus: Int?
 
-    public init(identityToken: String, authorizationCode: String? = nil, displayName: String? = nil) {
+    public init(
+        identityToken: String,
+        authorizationCode: String? = nil,
+        displayName: String? = nil,
+        givenName: String? = nil,
+        familyName: String? = nil,
+        email: String? = nil,
+        realUserStatus: Int? = nil
+    ) {
         self.identityToken = identityToken
         self.authorizationCode = authorizationCode
         self.displayName = displayName
+        self.givenName = givenName
+        self.familyName = familyName
+        self.email = email
+        self.realUserStatus = realUserStatus
     }
 }
 

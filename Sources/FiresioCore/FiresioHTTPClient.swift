@@ -3,7 +3,7 @@ import os
 
 /// The one HTTP client every Firesio library uses to reach the app's server (`/api/v1`, ticket 60 section 2.1).
 ///
-/// Every request carries `X-App-Version`, `X-App-Build`, `Accept-Language` and, unless it says
+/// Every request carries `X-App-Version`, `X-App-Build`, `X-OS-Version`, `Accept-Language` and, unless it says
 /// otherwise, `Authorization: Bearer` from the `TokenProvider`. An error status is read into a
 /// `FiresioAPIError`. A 401 makes the client ask the provider for a fresh token once (one refresh
 /// shared by every request rejected at the same time) and retry the request once; a 426 publishes
@@ -17,6 +17,7 @@ public actor FiresioHTTPClient {
     private let session: URLSession
     private let timeout: TimeInterval
     private let acceptLanguage: @Sendable () -> String
+    private let osVersion: @Sendable () -> String
     private let logger: Logger
 
     private var refreshTask: Task<String?, Never>?
@@ -29,6 +30,7 @@ public actor FiresioHTTPClient {
     ///   - session: the URL session (tests pass one with a fake `URLProtocol`).
     ///   - timeout: seconds before a request without its own `timeout` fails with `.transport(.timedOut)`.
     ///   - acceptLanguage: the `Accept-Language` value, read at each request.
+    ///   - osVersion: the `X-OS-Version` value (`iOS 26.1`); the server keeps it on the session.
     ///   - logger: where failures are logged (status, code and request id only, never a token or a body).
     public init(
         configuration: FiresioConfiguration,
@@ -37,6 +39,7 @@ public actor FiresioHTTPClient {
         session: URLSession = .shared,
         timeout: TimeInterval = 30,
         acceptLanguage: @escaping @Sendable () -> String = FiresioHTTPClient.preferredAcceptLanguage,
+        osVersion: @escaping @Sendable () -> String = FiresioHTTPClient.currentOSVersion,
         logger: Logger = FiresioLog.logger(category: "http")
     ) {
         self.configuration = configuration
@@ -45,6 +48,7 @@ public actor FiresioHTTPClient {
         self.session = session
         self.timeout = timeout
         self.acceptLanguage = acceptLanguage
+        self.osVersion = osVersion
         self.logger = logger
     }
 
@@ -72,6 +76,31 @@ public actor FiresioHTTPClient {
         let languages = Locale.preferredLanguages.prefix(weights.count)
         guard !languages.isEmpty else { return "en" }
         return zip(languages, weights).map { $0 + $1 }.joined(separator: ", ")
+    }
+
+    /// The system and its version as `X-OS-Version`, for example `iOS 26.1` or `iOS 18.2.1`.
+    public nonisolated static func currentOSVersion() -> String {
+        let version = ProcessInfo.processInfo.operatingSystemVersion
+        let number = version.patchVersion == 0
+            ? "\(version.majorVersion).\(version.minorVersion)"
+            : "\(version.majorVersion).\(version.minorVersion).\(version.patchVersion)"
+        return "\(osName) \(number)"
+    }
+
+    private nonisolated static var osName: String {
+        #if os(iOS)
+        "iOS"
+        #elseif os(macOS)
+        "macOS"
+        #elseif os(tvOS)
+        "tvOS"
+        #elseif os(watchOS)
+        "watchOS"
+        #elseif os(visionOS)
+        "visionOS"
+        #else
+        "unknown"
+        #endif
     }
 
     // MARK: - Steps
@@ -159,6 +188,7 @@ public actor FiresioHTTPClient {
         urlRequest.setValue(acceptLanguage(), forHTTPHeaderField: "Accept-Language")
         urlRequest.setValue(configuration.appVersion, forHTTPHeaderField: "X-App-Version")
         urlRequest.setValue(configuration.appBuild, forHTTPHeaderField: "X-App-Build")
+        urlRequest.setValue(osVersion(), forHTTPHeaderField: "X-OS-Version")
         if let body = request.body {
             urlRequest.httpBody = body
             urlRequest.setValue(request.contentType ?? "application/json", forHTTPHeaderField: "Content-Type")

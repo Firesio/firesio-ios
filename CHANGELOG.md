@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.1.0 (unreleased)
+
+Sends everything Apple gives at a Sign in with Apple, for `@firesio/app` 6.0 to keep (ticket 65 of the platform repo). Nothing breaks: a server before 6.0 ignores the new fields and the new header.
+
+### Added
+
+- `AppleIDCredential` gains `givenName`, `familyName`, `email` and `realUserStatus` (`ASUserDetectionStatus.rawValue`); `AppleIDCredential(_:)` reads them off `ASAuthorizationAppleIDCredential`. Its initializer takes them as optional arguments, so existing calls compile unchanged.
+- `signInWithApple` sends `authorizationCode`, `givenName`, `familyName`, `email` and `realUserStatus` on `POST /auth/apple` (a nil one is left out of the JSON). The server trades the code for Apple's refresh token and revokes that at account deletion; `deleteAccountAskingApple()` still sends a fresh code as its fallback.
+- `FiresioHTTPClient` sends `X-OS-Version` (`iOS 26.1`; `osVersion:` overrides it, `FiresioHTTPClient.currentOSVersion()` is the default): the server keeps it on the session with the app's version, build, language and country.
+- Contract case `identity/apple-auto-created-full`; samples resynced from the platform branch of ticket 65 (`Tests/Fixtures/fixtures.lock` reads 5.3.0 and that commit until `@firesio/app` 6.0.0 is versioned; resync from the release before tagging 2.1.0).
+
+### Changed
+
+- `AppleAuthorizationSheet.credential(nonce:scopes:)` asks for `[.fullName, .email]` by default (was `[.fullName]`): Apple gives the name and the address only at the first sign-in. The README's `SignInWithAppleButton` example asks for both.
+
 ## 2.0.0 (2026-12-15)
 
 The package becomes `FiresioKit`: one shared core (`FiresioCore`) under every library. Plan: ticket 61 of the platform repo.

@@ -46,7 +46,12 @@ public extension AuthSession {
             nonce: nonce.raw,
             mode: mode,
             displayName: displayName ?? credential.displayName,
-            channel: makesAccount ? await options.channel() : nil
+            channel: makesAccount ? await options.channel() : nil,
+            authorizationCode: credential.authorizationCode,
+            givenName: credential.givenName,
+            familyName: credential.familyName,
+            email: credential.email,
+            realUserStatus: credential.realUserStatus
         )
         let request = try encoded(.post, "auth/apple", body, requiresAuth: withBearer)
         let response = withBearer ? try await sendAuthorized(request) : try await send(request)
@@ -153,7 +158,8 @@ public extension AuthSession {
 
     /// Deletes the account after the person confirmed: an account with an Apple ID first asks Apple
     /// for a fresh authorization code (Apple's own sheet) so the grant is revoked; a cancel there
-    /// does not stop the deletion.
+    /// does not stop the deletion. (A server on `@firesio/app` 6.0 revokes first with the refresh
+    /// token it kept at sign-in; the fresh code is its fallback.)
     func deleteAccountAskingApple() async throws(AuthError) {
         var code: String?
         if currentAccount?.authType == .apple {

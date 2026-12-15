@@ -148,6 +148,28 @@ let identityCases: [String: ContractCase] = [
         ]))
         return router.requests
     },
+    "identity/apple-auto-created-full": ContractCase { fixture in
+        // What 2.1 sends at a first sign-in: everything Apple's credential gave (the server keeps it), the same answer.
+        let router = Router(["POST /api/v1/auth/apple": [fixture.answer]])
+        let auth = contractAuth(router.server)
+        let full = AppleIDCredential(
+            identityToken: sampleCredential.identityToken, authorizationCode: "c0de.apple.sign-in", displayName: "Una Nguyen",
+            givenName: "Una", familyName: "Nguyen", email: "una@example.com", realUserStatus: 2
+        )
+        let outcome = try await auth.signInWithApple(full, nonce: sampleNonce, mode: .auto)
+        expectSession(outcome.session, fixture)
+        #expect(outcome.session.account.displayName == "Una Nguyen")
+        #expect(!outcome.linked)
+        let sent = router.requests.first
+        #expect(sent?.header("Authorization") == nil)
+        #expect(jsonBody(sent) == .object([
+            "identityToken": .string(sampleCredential.identityToken), "nonce": .string(sampleNonce.raw),
+            "mode": .string("auto"), "displayName": .string("Una Nguyen"), "channel": .string("app_store"),
+            "authorizationCode": .string("c0de.apple.sign-in"), "givenName": .string("Una"), "familyName": .string("Nguyen"),
+            "email": .string("una@example.com"), "realUserStatus": .number(2),
+        ]))
+        return router.requests
+    },
     "identity/apple-auto-switched": ContractCase { fixture in
         let router = Router(["POST /api/v1/auth/apple": [fixture.answer]])
         let store = InMemorySessionStore(storedSession())

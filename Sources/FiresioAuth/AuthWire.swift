@@ -29,6 +29,12 @@ struct AppleBody: Encodable, Sendable {
     let displayName: String?
     /// Classifies an Apple account the call makes (`auto` with no session); the server ignores it otherwise.
     let channel: AppStoreChannel?
+    /// What Apple's credential gave (`@firesio/app` 6.0 keeps them; a nil one is left out of the JSON).
+    let authorizationCode: String?
+    let givenName: String?
+    let familyName: String?
+    let email: String?
+    let realUserStatus: Int?
 }
 
 /// A session answer of `POST /auth/apple`, with `linked` or `switchedFrom` beside it.

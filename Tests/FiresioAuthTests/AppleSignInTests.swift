@@ -29,9 +29,31 @@ struct AppleSignInTests {
         #expect(body["nonce"] as? String == "raw-nonce")
         #expect(body["mode"] as? String == "link")
         #expect(body["displayName"] as? String == "Ann Lee")
+        #expect(body["authorizationCode"] as? String == "code")
+        // Nothing else of Apple's credential was given: nothing else is sent (a nil is left out).
+        #expect(Set(body.keys) == ["identityToken", "nonce", "mode", "displayName", "authorizationCode"])
         #expect(store.session?.accessToken == "a9")
         #expect(store.session?.account.authType == .apple)
         #expect(await recorder.events() == [.accountChanged(store.session?.account)])
+    }
+
+    @Test("sends everything Apple's credential gave: the code, the name in parts, the address, the real-user status")
+    func sendsAppleData() async throws {
+        let backend = AuthBackend()
+        backend.update { $0.apple = .json(201, sessionJSON(authType: "apple", access: "a9", refresh: "r9")) }
+        let auth = makeAuth(backend)
+        let full = AppleIDCredential(
+            identityToken: "id.token.jwt", authorizationCode: "c0de", displayName: "Una Nguyen",
+            givenName: "Una", familyName: "Nguyen", email: "una@privaterelay.appleid.com", realUserStatus: 2
+        )
+        _ = try await auth.signInWithApple(full, nonce: nonce, mode: .auto)
+        let body = try #require(backend.requests(to: "auth/apple").first?.jsonBody)
+        #expect(body["authorizationCode"] as? String == "c0de")
+        #expect(body["givenName"] as? String == "Una")
+        #expect(body["familyName"] as? String == "Nguyen")
+        #expect(body["email"] as? String == "una@privaterelay.appleid.com")
+        #expect(body["realUserStatus"] as? Int == 2)
+        #expect(body["displayName"] as? String == "Una Nguyen")
     }
 
     @Test("link without a session makes the anonymous account first")

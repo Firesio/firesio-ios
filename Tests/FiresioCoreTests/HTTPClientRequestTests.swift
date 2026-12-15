@@ -7,10 +7,10 @@ import Testing
 struct HTTPClientRequestTests {
     private struct Body: Encodable { let name: String }
 
-    @Test("sends the bearer token, version, build, language and idempotency key")
+    @Test("sends the bearer token, version, build, system version, language and idempotency key")
     func headers() async throws {
         let server = FakeServer { _ in FakeResponse(status: 204) }
-        let client = server.client(tokens: FakeTokens(current: "tok-1", next: nil), acceptLanguage: { "vi-VN, en;q=0.9" })
+        let client = server.client(tokens: FakeTokens(current: "tok-1", next: nil), acceptLanguage: { "vi-VN, en;q=0.9" }, osVersion: { "iOS 18.2.1" })
         var request = try FiresioRequest.json(.post, path: "/api/v1/things", body: Body(name: "a"), idempotencyKey: "key-7")
         request.headers = ["Authorization": "Bearer forged", "X-Extra": "1"]
         let response = try await client.send(request)
@@ -23,6 +23,7 @@ struct HTTPClientRequestTests {
         #expect(sent.header("X-App-Version") == "1.4.0")
         #expect(sent.header("X-App-Build") == "42")
         #expect(sent.header("Accept-Language") == "vi-VN, en;q=0.9")
+        #expect(sent.header("X-OS-Version") == "iOS 18.2.1")
         #expect(sent.header("Accept") == "application/json")
         #expect(sent.header("Idempotency-Key") == "key-7")
         #expect(sent.header("Content-Type") == "application/json")
@@ -60,6 +61,14 @@ struct HTTPClientRequestTests {
         let value = FiresioHTTPClient.preferredAcceptLanguage()
         #expect(!value.isEmpty)
         #expect(!value.hasPrefix(","))
+    }
+
+    @Test("the default X-OS-Version names the system and its version")
+    func defaultOSVersion() {
+        let value = FiresioHTTPClient.currentOSVersion()
+        let parts = value.split(separator: " ")
+        #expect(parts.count == 2)
+        #expect(parts.last?.split(separator: ".").allSatisfy { Int($0) != nil } == true)
     }
 }
 
