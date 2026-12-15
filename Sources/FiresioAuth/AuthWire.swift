@@ -35,6 +35,9 @@ struct AppleBody: Encodable, Sendable {
     let familyName: String?
     let email: String?
     let realUserStatus: Int?
+    /// The app's first-launch answers, sent with `auto` only (`@firesio/app` 6.1 hands them to
+    /// `onCreated` when the call makes the account); nil is left out of the JSON.
+    let profile: [String: FiresioJSONValue]?
 }
 
 /// A session answer of `POST /auth/apple`, with `linked` or `switchedFrom` beside it.

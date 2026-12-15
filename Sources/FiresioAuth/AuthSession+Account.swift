@@ -19,12 +19,17 @@ public extension AuthSession {
     ///   - nonce: the nonce whose `hashed` value went into Apple's request; its `raw` value is sent.
     ///   - mode: `link`, `signin` or `auto`.
     ///   - displayName: overrides the name Apple shared.
+    ///   - profile: the app's first-launch answers, sent with `auto` (the one mode that can make an
+    ///     account), default `options.profile`, as the anonymous bootstrap sends them. A server on
+    ///     `@firesio/app` 6.1 hands them to `onCreated` only when this call makes the account and
+    ///     ignores them otherwise; an older server ignores them.
     @discardableResult
     func signInWithApple(
         _ credential: AppleIDCredential,
         nonce: AppleNonce,
         mode: AppleSignInMode,
-        displayName: String? = nil
+        displayName: String? = nil,
+        profile: [String: FiresioJSONValue]? = nil
     ) async throws(AuthError) -> AppleSignInOutcome {
         try loadIfNeeded()
         let withBearer: Bool
@@ -51,7 +56,8 @@ public extension AuthSession {
             givenName: credential.givenName,
             familyName: credential.familyName,
             email: credential.email,
-            realUserStatus: credential.realUserStatus
+            realUserStatus: credential.realUserStatus,
+            profile: mode == .auto ? profile ?? options.profile : nil
         )
         let request = try encoded(.post, "auth/apple", body, requiresAuth: withBearer)
         let response = withBearer ? try await sendAuthorized(request) : try await send(request)
@@ -148,12 +154,16 @@ public extension AuthSession {
 #if os(iOS)
 public extension AuthSession {
     /// Shows Apple's sheet with a new nonce and sends its credential (see
-    /// `signInWithApple(_:nonce:mode:displayName:)`).
+    /// `signInWithApple(_:nonce:mode:displayName:profile:)`).
     @discardableResult
-    func signInWithApple(mode: AppleSignInMode, displayName: String? = nil) async throws(AuthError) -> AppleSignInOutcome {
+    func signInWithApple(
+        mode: AppleSignInMode,
+        displayName: String? = nil,
+        profile: [String: FiresioJSONValue]? = nil
+    ) async throws(AuthError) -> AppleSignInOutcome {
         let nonce = AppleNonce.make()
         let credential = try await AppleAuthorizationSheet().credential(nonce: nonce)
-        return try await signInWithApple(credential, nonce: nonce, mode: mode, displayName: displayName)
+        return try await signInWithApple(credential, nonce: nonce, mode: mode, displayName: displayName, profile: profile)
     }
 
     /// Deletes the account after the person confirmed: an account with an Apple ID first asks Apple

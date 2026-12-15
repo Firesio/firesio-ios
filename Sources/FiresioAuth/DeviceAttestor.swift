@@ -89,6 +89,30 @@ public struct UnattestedDevelopmentAttestor: DeviceAttestor {
 }
 #endif
 
+/// An attestor that never attests, for an app's own tests of the paths where App Attest is not
+/// there: `.unsupported` (the default) says the device cannot attest, so `AuthSession` sends nothing
+/// and fails with `AuthError.attestationUnsupported`; `.failed` says it can but Apple's service
+/// fails, so the challenge is asked and the bootstrap fails with `AuthError.attestationFailed`.
+/// It never produces a proof, so it is safe in any build.
+public struct RefusingDeviceAttestor: DeviceAttestor {
+    /// What every call fails with.
+    public let error: DeviceAttestationError
+
+    public init(_ error: DeviceAttestationError = .unsupported) {
+        self.error = error
+    }
+
+    public var isSupported: Bool { error != .unsupported }
+
+    public func generateKey() async throws(DeviceAttestationError) -> String {
+        throw error
+    }
+
+    public func attestKey(_ keyId: String, clientDataHash: Data) async throws(DeviceAttestationError) -> Data {
+        throw error
+    }
+}
+
 /// Where this build came from, sent as `channel` when an anonymous account is made: the portal
 /// counts only `app_store` accounts as real customers.
 public enum AppStoreChannel: String, Sendable, Codable {

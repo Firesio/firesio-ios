@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.2.0 (unreleased)
+
+What DetailDock's move onto the shared packages found missing (with `@firesio/app` 6.1, ticket 65 section 3 item 9 of the platform repo). Only adds: nothing an app wrote stops compiling, and a server before 6.1 ignores the new field.
+
+### Added
+
+- `signInWithApple(_:nonce:mode:displayName:profile:)` and, on iOS, `signInWithApple(mode:displayName:profile:)`: `auto` sends the app's first-launch `profile` (the argument, else `AuthSession.Options.profile`, as the anonymous bootstrap does), so an account Sign in with Apple makes reaches the server's `onCreated` with the same answers as an anonymous one (`@firesio/app` 6.1 hands it over only when that call makes the account). `link` and `signin` never send it; a nil one is left out of the JSON.
+- `RefusingDeviceAttestor` (every build: it never makes a proof), for an app's own tests of the paths without App Attest: `RefusingDeviceAttestor()` is a device that cannot attest (no request is sent, `AuthError.attestationUnsupported`), `RefusingDeviceAttestor(.failed)` one whose attestation fails (`AuthError.attestationFailed`).
+- Contract case `identity/apple-auto-created-profile`; samples resynced from the platform branch (`Tests/Fixtures/fixtures.lock` names the commit; resync from the published `@firesio/app` 6.1.0 at release).
+
+### Notes
+
+- `AuthType` keeps its name: an app with its own type of that name writes `FiresioAuth.AuthType` (README).
+
 ## 2.1.0 (2026-12-15)
 
 Sends everything Apple gives at a Sign in with Apple, for `@firesio/app` 6.0 to keep (ticket 65 of the platform repo). Nothing breaks: a server before 6.0 ignores the new fields and the new header.

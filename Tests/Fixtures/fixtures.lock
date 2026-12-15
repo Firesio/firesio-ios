@@ -1,9 +1,10 @@
 {
   "package": "@firesio/app",
   "version": "6.0.0",
-  "source": "installed package",
+  "source": "platform checkout",
+  "commit": "c86129b11b0e36575347311260e4ab82c9ae3a7a",
   "files": {
-    "README.md": "20b839eed4a419fb7ecfb1adc3b64ebaa5387125620f157984e65661743c5d63",
+    "README.md": "fe6327daac0e9f03fb40179e82a45a0bbd94b70dd02852e88498abb222b0447f",
     "billing/account-blocked.json": "1c375069acaa8c09b0e6226949bef67239d898c3700e4edca73de0e13cc04ebd",
     "billing/get-free.json": "2d5406edf0eb35d54f91fde293e521257a99b394ae3cddcd8f0ca6e65a201874",
     "billing/get-grant.json": "a4d1cec3cfe6a1c7032e3cc6b8c8a8ba736ab46405bdd37b64a86af623dab452",
@@ -44,6 +45,7 @@
     "identity/anonymous-key-taken.json": "69ab904cdcc973e9a14acfd66ea98d41f2d4d6e8659184265537b202d6ce0f23",
     "identity/apple-account-exists.json": "79b057d66d05a3ae02da4deb3a8d7ed51eb9a38047f81f6f9f8c3c368c3606e5",
     "identity/apple-auto-created-full.json": "0434812ff606047e42ee954b00a9eb02cd9ee416f0fa8281b7b1d52ca666601a",
+    "identity/apple-auto-created-profile.json": "e59e94cc79a537c2e9c26863fb172a6aa5ec917d37622ca96c811f77f4db4931",
     "identity/apple-auto-created.json": "e91e05611e0fb82a6ca6477278bb96659ecc152ee88ad98f331484faae340e83",
     "identity/apple-auto-switched.json": "a662bd58f31919b5c5b94ea57471af477a9db8f8fa924617f95321e2d8fe7bd1",
     "identity/apple-link.json": "98ee3157dbcf02b03ac009f0cf61a78a27484d1902d5300085f0e81b5655ecaa",

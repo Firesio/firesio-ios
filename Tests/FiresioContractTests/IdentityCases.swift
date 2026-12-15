@@ -170,6 +170,23 @@ let identityCases: [String: ContractCase] = [
         ]))
         return router.requests
     },
+    "identity/apple-auto-created-profile": ContractCase { fixture in
+        // 2.2: auto also sends the app's first-launch profile (the server hands it to onCreated when the call makes the account), the same answer.
+        let router = Router(["POST /api/v1/auth/apple": [fixture.answer]])
+        let auth = contractAuth(router.server)
+        let profile: [String: FiresioJSONValue] = ["shop": .string("Una's Bakery"), "timeZone": .string("Asia/Ho_Chi_Minh")]
+        let outcome = try await auth.signInWithApple(sampleCredential, nonce: sampleNonce, mode: .auto, displayName: "Una", profile: profile)
+        expectSession(outcome.session, fixture)
+        #expect(!outcome.linked)
+        let sent = router.requests.first
+        #expect(sent?.header("Authorization") == nil)
+        #expect(jsonBody(sent) == .object([
+            "identityToken": .string(sampleCredential.identityToken), "nonce": .string(sampleNonce.raw),
+            "mode": .string("auto"), "displayName": .string("Una"), "channel": .string("app_store"),
+            "profile": .object(profile),
+        ]))
+        return router.requests
+    },
     "identity/apple-auto-switched": ContractCase { fixture in
         let router = Router(["POST /api/v1/auth/apple": [fixture.answer]])
         let store = InMemorySessionStore(storedSession())

@@ -185,7 +185,8 @@ func makeAuth(
     _ backend: AuthBackend,
     bootstrap: AuthSession.Bootstrap = .whenNeeded,
     store: InMemorySessionStore = InMemorySessionStore(),
-    attestor: FakeAttestor = FakeAttestor(),
+    attestor: any DeviceAttestor = FakeAttestor(),
+    profile: [String: FiresioJSONValue]? = nil,
     now: @escaping @Sendable () -> Date = { Date(timeIntervalSince1970: 1_800_000_000) }
 ) -> AuthSession {
     AuthSession(
@@ -193,7 +194,7 @@ func makeAuth(
         bootstrap: bootstrap,
         store: store,
         attestor: attestor,
-        options: AuthSession.Options(deviceLabel: "Test phone", channel: { .sandbox }, now: now),
+        options: AuthSession.Options(deviceLabel: "Test phone", profile: profile, channel: { .sandbox }, now: now),
         events: FiresioEvents(),
         urlSession: backend.server.session
     )

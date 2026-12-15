@@ -56,6 +56,19 @@ struct AppleSignInTests {
         #expect(body["displayName"] as? String == "Una Nguyen")
     }
 
+    @Test("auto sends the first-launch profile (the one given, else options.profile); link and signin never do")
+    func sendsProfileWithAuto() async throws {
+        let backend = AuthBackend()
+        backend.update { $0.apple = .json(201, sessionJSON(authType: "apple", access: "a9", refresh: "r9")) }
+        let auth = makeAuth(backend, profile: ["shop": .string("Default Shop")])
+        _ = try await auth.signInWithApple(credential, nonce: nonce, mode: .auto)
+        _ = try await auth.signInWithApple(credential, nonce: nonce, mode: .auto, profile: ["shop": .string("Una's Bakery")])
+        _ = try await auth.signInWithApple(credential, nonce: nonce, mode: .signin, profile: ["shop": .string("Una's Bakery")])
+        _ = try await auth.signInWithApple(credential, nonce: nonce, mode: .link, profile: ["shop": .string("Una's Bakery")])
+        let bodies = backend.requests(to: "auth/apple").map { $0.jsonBody?["profile"] as? [String: String] }
+        #expect(bodies == [["shop": "Default Shop"], ["shop": "Una's Bakery"], nil, nil])
+    }
+
     @Test("link without a session makes the anonymous account first")
     func linkBootstraps() async throws {
         let backend = AuthBackend()
@@ -187,6 +200,25 @@ struct AuthValueTests {
         #expect(AppStoreChannel.channel(receiptName: "sandboxReceipt") == .sandbox)
         #expect(AppStoreChannel.channel(receiptName: "receipt") == .appStore)
         #expect(await AppStoreChannel.detect() == .sandbox)
+    }
+
+    @Test("the refusing attestor: unsupported sends nothing, failed asks the challenge and fails; neither makes an account")
+    func refusingAttestor() async throws {
+        let backend = AuthBackend()
+        let store = InMemorySessionStore()
+        let unsupported = makeAuth(backend, store: store, attestor: RefusingDeviceAttestor())
+        await #expect(throws: AuthError.attestationUnsupported) { try await unsupported.bootstrap() }
+        #expect(backend.requests.isEmpty)
+
+        let failing = makeAuth(backend, store: store, attestor: RefusingDeviceAttestor(.failed))
+        let recorder = EventRecorder(failing)
+        await #expect(throws: AuthError.attestationFailed) { try await failing.bootstrap() }
+        #expect(backend.requests.map(\.path) == ["/api/v1/auth/challenge"])
+        #expect(backend.requests(to: "auth/anonymous").isEmpty)
+        #expect(store.session == nil)
+        #expect(await recorder.events() == [.bootstrapFailed(.attestationFailed)])
+        #expect(!RefusingDeviceAttestor().isSupported)
+        #expect(RefusingDeviceAttestor(.failed).isSupported)
     }
 
     @Test("the development attestor exists only in Debug and attests without Apple")
