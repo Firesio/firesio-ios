@@ -9,7 +9,7 @@ Sends everything Apple gives at a Sign in with Apple, for `@firesio/app` 6.0 to 
 - `AppleIDCredential` gains `givenName`, `familyName`, `email` and `realUserStatus` (`ASUserDetectionStatus.rawValue`); `AppleIDCredential(_:)` reads them off `ASAuthorizationAppleIDCredential`. Its initializer takes them as optional arguments, so existing calls compile unchanged.
 - `signInWithApple` sends `authorizationCode`, `givenName`, `familyName`, `email` and `realUserStatus` on `POST /auth/apple` (a nil one is left out of the JSON). The server trades the code for Apple's refresh token and revokes that at account deletion; `deleteAccountAskingApple()` still sends a fresh code as its fallback.
 - `FiresioHTTPClient` sends `X-OS-Version` (`iOS 26.1`; `osVersion:` overrides it, `FiresioHTTPClient.currentOSVersion()` is the default): the server keeps it on the session with the app's version, build, language and country.
-- Contract case `identity/apple-auto-created-full`; samples resynced from the platform branch of ticket 65 (`Tests/Fixtures/fixtures.lock` reads 5.3.0 and that commit until `@firesio/app` 6.0.0 is versioned; resync from the release before tagging 2.1.0).
+- Contract case `identity/apple-auto-created-full`; samples resynced from the published `@firesio/app` 6.0.0 (`Tests/Fixtures/fixtures.lock`).
 
 ### Changed
 
