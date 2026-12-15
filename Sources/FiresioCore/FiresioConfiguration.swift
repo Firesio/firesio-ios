@@ -12,7 +12,8 @@ public struct FiresioConfiguration: Sendable, Equatable {
     public var baseURL: URL
     /// The marketing version (`CFBundleShortVersionString`), sent as `X-App-Version`.
     public var appVersion: String
-    /// The build (`CFBundleVersion`), sent as `X-App-Build`.
+    /// The build (`CFBundleVersion`), sent as `X-App-Build`. Keep it a whole number (`142`): a server
+    /// with `MIN_SUPPORTED_BUILD` refuses any other `X-App-Build` (`1.4`) with 426, like an old build.
     public var appBuild: String
 
     /// The default base URL of a Debug build on the simulator: the local Worker (`wrangler dev`).
@@ -50,11 +51,17 @@ public struct FiresioConfiguration: Sendable, Equatable {
             isSimulator: isSimulator
         )
         guard let url else { throw .missingBaseURL(infoPlistKey: baseURLKey) }
-        return FiresioConfiguration(
+        let configuration = FiresioConfiguration(
             baseURL: url,
             appVersion: bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0",
             appBuild: bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0"
         )
+        if configuration.buildNumber == nil {
+            FiresioLog.logger(category: "configuration").fault(
+                "CFBundleVersion \(configuration.appBuild, privacy: .public) is not an integer: a server with MIN_SUPPORTED_BUILD answers every call 426"
+            )
+        }
+        return configuration
     }
 
     /// The rule of `fromBundle`, apart from the process so it can be tested.

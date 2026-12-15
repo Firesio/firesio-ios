@@ -7,12 +7,13 @@ public extension AuthSession {
     /// Sends Apple's credential to `POST /auth/apple` and stores the session it answers.
     ///
     /// - `link` attaches the Apple ID to this session's account (made first when there is none);
-    ///   `AuthError.accountExists` when another account has it.
+    ///   `AuthError.accountExists` when another account has it, `AuthError.alreadyLinked` when this
+    ///   account already has another Apple ID.
     /// - `signin` moves this device to the account that has the Apple ID, without the bearer;
     ///   `AuthError.noAccount` when none has it. This is the way back after `sessionLost`.
     /// - `auto` sends the bearer when the session is live: the server upgrades this anonymous account
     ///   in place, or switches to the account that has the Apple ID (`switchedFrom`), or, with no
-    ///   session, makes a new Apple account.
+    ///   session, makes a new Apple account (sent with `options.channel`, so the server classifies it).
     /// - Parameters:
     ///   - credential: what Apple's sheet gave (`AppleIDCredential(_:)`).
     ///   - nonce: the nonce whose `hashed` value went into Apple's request; its `raw` value is sent.
@@ -38,11 +39,14 @@ public extension AuthSession {
         case .signin:
             withBearer = false
         }
+        // Only `auto` without a session makes an account: the channel classifies it on the server.
+        let makesAccount = mode == .auto && !withBearer
         let body = AppleBody(
             identityToken: credential.identityToken,
             nonce: nonce.raw,
             mode: mode,
-            displayName: displayName ?? credential.displayName
+            displayName: displayName ?? credential.displayName,
+            channel: makesAccount ? await options.channel() : nil
         )
         let request = try encoded(.post, "auth/apple", body, requiresAuth: withBearer)
         let response = withBearer ? try await sendAuthorized(request) : try await send(request)

@@ -150,6 +150,32 @@ struct DiagnosticsReporterTests {
         #expect(await reporter.nextAttemptAt == nil)
     }
 
+    @Test("each report carries its own Idempotency-Key, the same on every send of it, also after a relaunch")
+    func idempotencyKey() async throws {
+        let scripted = ScriptedServer(.json(503, #"{"code":"unavailable","requestId":"r"}"#, headers: ["retry-after": "1"]))
+        let file = temporaryQueue()
+        let clock = TestClock()
+        _ = await reporter(scripted, file: file, clock: clock).submit([report(1), report(2)])
+        clock.advance(1)
+        scripted.answer(FakeResponse(status: 202))
+        #expect(await reporter(scripted, file: file, clock: clock).flush() == .drained)
+
+        let keys = scripted.server.requests.map { $0.header("Idempotency-Key") }
+        #expect(keys.count == 3)
+        #expect(keys.allSatisfy { $0?.hasPrefix("diag-") == true })
+        #expect(keys[0] == keys[1])
+        #expect(keys[1] != keys[2])
+        #expect(scripted.signatures == ["sig1", "sig1", "sig2"])
+    }
+
+    @Test("409 idempotency_key_reused is a refusal as it is: dropped, the next one is sent")
+    func keyReused() async {
+        let scripted = ScriptedServer(.json(409, #"{"code":"idempotency_key_reused","requestId":"r"}"#))
+        let reporter = reporter(scripted)
+        #expect(await reporter.submit([report(1), report(2)]) == .drained)
+        #expect(scripted.server.requests.count == 2)
+    }
+
     @Test("without a session nothing is sent, dropped or delayed")
     func noSession() async {
         let scripted = ScriptedServer()

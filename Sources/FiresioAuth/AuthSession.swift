@@ -39,6 +39,9 @@ public actor AuthSession: TokenProvider {
         public var refreshLeeway: TimeInterval
         /// How many times a `key_taken` answer is retried with a new key and challenge.
         public var keyTakenRetries: Int
+        /// After a 409 `refresh_conflict` that the store does not explain yet, how long to wait for
+        /// the other process to store its new session before the one retry.
+        public var refreshConflictDelay: Duration
         /// The clock (tests).
         public var now: @Sendable () -> Date
 
@@ -49,6 +52,7 @@ public actor AuthSession: TokenProvider {
             channel: @escaping @Sendable () async -> AppStoreChannel = { await AppStoreChannel.detect() },
             refreshLeeway: TimeInterval = 60,
             keyTakenRetries: Int = 2,
+            refreshConflictDelay: Duration = .milliseconds(500),
             now: @escaping @Sendable () -> Date = { Date() }
         ) {
             self.apiPrefix = apiPrefix
@@ -57,6 +61,7 @@ public actor AuthSession: TokenProvider {
             self.channel = channel
             self.refreshLeeway = refreshLeeway
             self.keyTakenRetries = keyTakenRetries
+            self.refreshConflictDelay = refreshConflictDelay
             self.now = now
         }
     }
@@ -188,6 +193,12 @@ public actor AuthSession: TokenProvider {
 
     /// Rotates the session (`POST /auth/refresh`) and stores both new tokens. Concurrent calls share
     /// one request. A refusal (401) marks the session lost and publishes `sessionLost`.
+    ///
+    /// A 409 `refresh_conflict` means another process sharing the store (an extension, a second
+    /// launch) rotated the same refresh token within the server's 30 seconds: the session is NOT
+    /// lost. The session is read again from the store and, when its refresh token changed, used as it
+    /// is (no call); otherwise the refresh is sent once more. A second conflict that the store still
+    /// does not explain fails with `AuthError.refreshConflict`, and the session stays.
     @discardableResult
     public func refresh() async throws(AuthError) -> FiresioSession {
         let task: Task<Result<FiresioSession, AuthError>, Never>
@@ -210,6 +221,23 @@ public actor AuthSession: TokenProvider {
         }
         guard let current = session else { return .failure(.noSession) }
         if lost { return .failure(.sessionLost) }
+        let first = await rotate(current)
+        guard case .failure(.refreshConflict) = first else { return first }
+        logger.notice("refresh_conflict: another process rotated the session; reading the store again")
+        if let stored = adoptStoredRotation(of: current) { return .success(stored) }
+        if options.refreshConflictDelay > .zero {
+            try? await Task.sleep(for: options.refreshConflictDelay)
+            if let stored = adoptStoredRotation(of: current) { return .success(stored) }
+        }
+        let second = await rotate(current)
+        guard case .failure(.refreshConflict) = second else { return second }
+        if let stored = adoptStoredRotation(of: current) { return .success(stored) }
+        logger.notice("refresh_conflict again; the session is kept and the refresh fails for now")
+        return second
+    }
+
+    /// One `POST /auth/refresh` with `current`'s refresh token; a 401 marks the session lost.
+    private func rotate(_ current: FiresioSession) async -> Result<FiresioSession, AuthError> {
         let fresh: FiresioSession
         do throws(FiresioError) {
             let request = try FiresioRequest.json(.post, path: path("auth/refresh"), body: RefreshBody(refreshToken: current.refreshToken), requiresAuth: false)
@@ -228,6 +256,17 @@ public actor AuthSession: TokenProvider {
         }
         adopt(fresh)
         return .success(fresh)
+    }
+
+    /// The session another process stored after rotating `current` (same account, another refresh
+    /// token), made this one's; `nil` when the store holds nothing newer or this one moved on.
+    private func adoptStoredRotation(of current: FiresioSession) -> FiresioSession? {
+        guard session?.refreshToken == current.refreshToken,
+              let stored = try? store.load(),
+              stored.account.id == current.account.id,
+              stored.refreshToken != current.refreshToken else { return nil }
+        adopt(stored)
+        return stored
     }
 
     private func markLost() {

@@ -185,6 +185,12 @@ public enum AuthError: Error, Sendable, Equatable {
     case noAccount
     /// 409 `account_exists` (`link`): another account already has this Apple ID.
     case accountExists
+    /// 409 `already_linked` (`link`): this account already has another Apple ID.
+    case alreadyLinked
+    /// 409 `refresh_conflict` twice: another process (an extension, a second launch) rotated the
+    /// refresh token a moment ago and its new session has not reached this device's store yet. The
+    /// session is NOT lost; try again shortly.
+    case refreshConflict
     /// The person cancelled Apple's sheet.
     case appleSignInCancelled
     /// Apple's sheet failed or gave no identity token.

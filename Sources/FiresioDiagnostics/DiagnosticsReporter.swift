@@ -39,15 +39,24 @@ public enum DiagnosticsFlushResult: Sendable, Equatable {
 /// (ticket 60, section 2.4): one report a request, oldest first, the newest `capacity` kept when it
 /// is full, an exponential backoff after a failure and the server's `retry-after` honoured.
 ///
-/// A report the server refuses as it is (400, 413) is dropped: it would be refused again.
+/// Each report carries its own `Idempotency-Key`, minted when it is queued and kept with it on
+/// disk, so a report the server took but whose answer was lost is counted once when sent again.
+/// A report the server refuses as it is (400, 413, 409 `idempotency_key_reused`) is dropped: it
+/// would be refused again.
 public actor DiagnosticsReporter {
     /// The queue in Application Support, kept out of backups.
     public static var defaultFileURL: URL {
         URL.applicationSupportDirectory.appending(path: "Firesio", directoryHint: .isDirectory).appending(path: "diagnostics-queue.json")
     }
 
+    /// A queued report and the `Idempotency-Key` every send of it carries.
+    private struct Entry: Codable {
+        let report: DiagnosticReport
+        let key: String
+    }
+
     private struct Stored: Codable {
-        var reports: [DiagnosticReport] = []
+        var entries: [Entry] = []
         var failures = 0
         var notBefore: Date?
     }
@@ -99,7 +108,7 @@ public actor DiagnosticsReporter {
     }
 
     /// The reports waiting, oldest first.
-    public var pending: [DiagnosticReport] { stored.reports }
+    public var pending: [DiagnosticReport] { stored.entries.map(\.report) }
 
     /// When the next send may happen after a failure; `nil` when nothing holds it back.
     public var nextAttemptAt: Date? { stored.notBefore }
@@ -114,7 +123,8 @@ public actor DiagnosticsReporter {
     /// Adds reports to the queue without sending.
     public func enqueue(_ reports: [DiagnosticReport]) {
         guard !reports.isEmpty else { return }
-        stored.reports = Array((stored.reports + reports).suffix(capacity))
+        let added = reports.map { Entry(report: $0, key: "diag-\(UUID().uuidString.lowercased())") }
+        stored.entries = Array((stored.entries + added).suffix(capacity))
         persist()
     }
 
@@ -126,10 +136,10 @@ public actor DiagnosticsReporter {
         if let notBefore = stored.notBefore, now() < notBefore { return .waiting(until: notBefore) }
         flushing = true
         defer { flushing = false }
-        while let report = stored.reports.first {
-            switch await send(report) {
+        while let entry = stored.entries.first {
+            switch await send(entry) {
             case .sent, .refused:
-                stored.reports.removeFirst()
+                stored.entries.removeFirst()
                 stored.failures = 0
                 stored.notBefore = nil
                 persist()
@@ -165,9 +175,9 @@ public actor DiagnosticsReporter {
         case later(retryAfter: TimeInterval?)
     }
 
-    private func send(_ report: DiagnosticReport) async -> Outcome {
+    private func send(_ entry: Entry) async -> Outcome {
         do {
-            _ = try await http.send(try FiresioRequest.json(.post, path: path, body: report))
+            _ = try await http.send(try FiresioRequest.json(.post, path: path, body: entry.report, idempotencyKey: entry.key))
             return .sent
         } catch {
             return outcome(of: error)
@@ -180,7 +190,7 @@ public actor DiagnosticsReporter {
             return .noSession
         case .encoding:
             return .refused
-        case .api(let api) where api.status == 400 || api.status == 413:
+        case .api(let api) where api.status == 400 || api.status == 413 || api.code == "idempotency_key_reused":
             logger.notice("A diagnostic was refused (\(api.code, privacy: .public)); dropped")
             return .refused
         case .api(let api):
@@ -208,7 +218,7 @@ public actor DiagnosticsReporter {
     }
 
     private func persist() {
-        if stored.reports.isEmpty && stored.notBefore == nil {
+        if stored.entries.isEmpty && stored.notBefore == nil {
             try? FileManager.default.removeItem(at: fileURL)
             return
         }

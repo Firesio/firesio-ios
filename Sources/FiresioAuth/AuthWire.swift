@@ -27,6 +27,8 @@ struct AppleBody: Encodable, Sendable {
     let nonce: String
     let mode: AppleSignInMode
     let displayName: String?
+    /// Classifies an Apple account the call makes (`auto` with no session); the server ignores it otherwise.
+    let channel: AppStoreChannel?
 }
 
 /// A session answer of `POST /auth/apple`, with `linked` or `switchedFrom` beside it.
@@ -68,6 +70,8 @@ extension AuthError {
         case "apple_token_invalid": self = .appleTokenInvalid
         case "no_account": self = .noAccount
         case "account_exists": self = .accountExists
+        case "already_linked": self = .alreadyLinked
+        case "refresh_conflict": self = .refreshConflict
         default: self = .request(error)
         }
     }
