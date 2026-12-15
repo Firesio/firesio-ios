@@ -1,3 +1,4 @@
+import FiresioCore
 import Foundation
 #if canImport(UIKit)
 import UIKit
@@ -5,36 +6,27 @@ import UIKit
 
 /// Configuration injected by each Firesio iOS app to bind `FiresioSupportClient` to its Worker API.
 public struct SupportClientConfig: Sendable {
-    public let baseURL: URL
+    /// The app's shared HTTP client: base URL, bearer token, version headers, refresh on 401.
+    public let http: FiresioHTTPClient
+    /// The support routes' prefix under the base URL.
     public let apiPrefix: String
-    public let authToken: @Sendable () async -> String?
+    /// Facts about the device and screen sent with a new ticket.
     public let context: @Sendable () -> [String: String]
     public let locale: @Sendable () -> String
-    public let appVersion: String
-    public let appBuild: String
     public let defaultReplyEmail: @Sendable () -> String?
-    public let session: URLSession
 
     public init(
-        baseURL: URL,
+        http: FiresioHTTPClient,
         apiPrefix: String = "api/v1/support",
-        authToken: @escaping @Sendable () async -> String?,
         context: @escaping @Sendable () -> [String: String],
         locale: @escaping @Sendable () -> String = { Locale.current.identifier },
-        appVersion: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0",
-        appBuild: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1",
-        defaultReplyEmail: @escaping @Sendable () -> String? = { nil },
-        session: URLSession = .shared
+        defaultReplyEmail: @escaping @Sendable () -> String? = { nil }
     ) {
-        self.baseURL = baseURL
+        self.http = http
         self.apiPrefix = apiPrefix.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        self.authToken = authToken
         self.context = context
         self.locale = locale
-        self.appVersion = appVersion
-        self.appBuild = appBuild
         self.defaultReplyEmail = defaultReplyEmail
-        self.session = session
     }
 }
 
@@ -102,7 +94,7 @@ public final class FiresioSupportClient: Sendable {
         if !email.isEmpty { payload["email"] = email }
         if !draft.uploadIDs.isEmpty { payload["uploadIds"] = draft.uploadIDs }
         guard let body = try? JSONSerialization.data(withJSONObject: payload) else { return .failure(.rejected) }
-        switch await send("tickets", method: "POST", body: body, headers: ["Idempotency-Key": draft.submissionKey]) {
+        switch await send("tickets", method: .post, body: body, idempotencyKey: draft.submissionKey) {
         case .success(let data):
             guard let id = Self.decodeOpenedTicketId(from: data) else { return .failure(.rejected) }
             return .success(id)
@@ -114,7 +106,7 @@ public final class FiresioSupportClient: Sendable {
     public func listTickets(cursor: String? = nil, limit: Int = 30) async -> Result<SupportTicketPage, SupportFailure> {
         var query = [URLQueryItem(name: "limit", value: String(min(max(limit, 1), 50)))]
         if let cursor, !cursor.isEmpty { query.append(URLQueryItem(name: "cursor", value: cursor)) }
-        switch await send("tickets", method: "GET", query: query) {
+        switch await send("tickets", method: .get, query: query) {
         case .success(let data):
             guard let page = try? JSONDecoder().decode(SupportTicketPage.self, from: data) else { return .failure(.rejected) }
             return .success(page)
@@ -125,7 +117,7 @@ public final class FiresioSupportClient: Sendable {
 
     public func unreadCount() async -> Result<Int, SupportFailure> {
         struct UnreadResponse: Decodable { let unreadCount: Int }
-        switch await send("unread", method: "GET") {
+        switch await send("unread", method: .get) {
         case .success(let data):
             guard let parsed = try? JSONDecoder().decode(UnreadResponse.self, from: data) else { return .failure(.rejected) }
             return .success(max(0, parsed.unreadCount))
@@ -135,7 +127,7 @@ public final class FiresioSupportClient: Sendable {
     }
 
     public func thread(_ ticketId: String) async -> Result<SupportThread, SupportFailure> {
-        switch await send("tickets/\(ticketId)", method: "GET") {
+        switch await send("tickets/\(ticketId)", method: .get) {
         case .success(let data):
             guard let thread = try? JSONDecoder().decode(SupportThread.self, from: data) else { return .failure(.rejected) }
             return .success(thread)
@@ -152,7 +144,7 @@ public final class FiresioSupportClient: Sendable {
         if !uploadIDs.isEmpty { payload["uploadIds"] = uploadIDs }
         guard let body = try? JSONSerialization.data(withJSONObject: payload) else { return .failure(.rejected) }
         struct ReplyResponse: Decodable { let messageId: String }
-        switch await send("tickets/\(ticketId)/messages", method: "POST", body: body, headers: ["Idempotency-Key": submissionKey]) {
+        switch await send("tickets/\(ticketId)/messages", method: .post, body: body, idempotencyKey: submissionKey) {
         case .success(let data):
             guard let parsed = try? JSONDecoder().decode(ReplyResponse.self, from: data) else { return .failure(.rejected) }
             return .success(parsed.messageId)
@@ -168,11 +160,11 @@ public final class FiresioSupportClient: Sendable {
         struct StagedResponse: Decodable { let id: String }
         switch await send(
             "uploads",
-            method: "POST",
+            method: .post,
             query: query,
             body: prepared.data,
+            contentType: prepared.contentType,
             headers: [
-                "Content-Type": prepared.contentType,
                 "X-Filename": prepared.filename,
                 "Content-Length": String(prepared.data.count),
             ]
@@ -189,7 +181,7 @@ public final class FiresioSupportClient: Sendable {
     public func attachmentData(ticketId: String, attachmentId: String) async -> Data? {
         let key = "\(ticketId):\(attachmentId)"
         if let cached = imageCache.get(key) { return cached }
-        guard case .success(let data) = await send("tickets/\(ticketId)/files/\(attachmentId)", method: "GET") else { return nil }
+        guard case .success(let data) = await send("tickets/\(ticketId)/files/\(attachmentId)", method: .get) else { return nil }
         imageCache.set(key, data: data)
         return data
     }
@@ -206,36 +198,26 @@ public final class FiresioSupportClient: Sendable {
 
     private func send(
         _ relativePath: String,
-        method: String,
+        method: FiresioHTTPMethod,
         query: [URLQueryItem] = [],
         body: Data? = nil,
-        headers: [String: String] = [:]
+        contentType: String? = nil,
+        headers: [String: String] = [:],
+        idempotencyKey: String? = nil
     ) async -> Result<Data, SupportFailure> {
-        guard let token = await config.authToken(), !token.isEmpty else { return .failure(.unavailable) }
-        let fullPath = "\(config.apiPrefix)/\(relativePath)"
-        var components = URLComponents(url: config.baseURL.appending(path: fullPath), resolvingAgainstBaseURL: false)
-        if !query.isEmpty { components?.queryItems = query }
-        guard let url = components?.url else { return .failure(.rejected) }
-        var request = URLRequest(url: url)
-        request.httpMethod = method
-        request.httpBody = body
-        request.timeoutInterval = 30
-        request.setValue(headers["Content-Type"] ?? "application/json", forHTTPHeaderField: "Content-Type")
-        for (name, value) in headers where name != "Content-Type" {
-            request.setValue(value, forHTTPHeaderField: name)
-        }
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        request.setValue(config.appVersion, forHTTPHeaderField: "X-App-Version")
-        request.setValue(config.appBuild, forHTTPHeaderField: "X-App-Build")
+        let request = FiresioRequest(
+            method,
+            path: "\(config.apiPrefix)/\(relativePath)",
+            query: query,
+            body: body,
+            contentType: contentType,
+            headers: headers,
+            idempotencyKey: idempotencyKey
+        )
         do {
-            let (data, response) = try await config.session.data(for: request)
-            guard let http = response as? HTTPURLResponse else { return .failure(.offline) }
-            if (200..<300).contains(http.statusCode) { return .success(data) }
-            if http.statusCode == 401 || http.statusCode == 403 { return .failure(.unavailable) }
-            if http.statusCode == 429 { return .failure(.rateLimited) }
-            return .failure(.rejected)
+            return .success(try await config.http.send(request).data)
         } catch {
-            return .failure(.offline)
+            return .failure(SupportFailure(error))
         }
     }
 }

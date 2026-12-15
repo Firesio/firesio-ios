@@ -1,6 +1,7 @@
+import FiresioCore
 import SwiftUI
 
-/// Visual tokens injected by each host app so shared notification components match the host app natively.
+/// The colors of the notification views, read from the app's `FiresioTheme`.
 public struct NotificationTheme: Sendable {
     public let accent: Color
     public let onAccent: Color
@@ -10,22 +11,15 @@ public struct NotificationTheme: Sendable {
     public let danger: Color
     public let border: Color
 
-    public init(
-        accent: Color = .accentColor,
-        onAccent: Color = .white,
-        card: Color = Color.secondary.opacity(0.08),
-        primaryText: Color = .primary,
-        secondaryText: Color = .secondary,
-        danger: Color = .red,
-        border: Color = Color.secondary.opacity(0.2)
-    ) {
-        self.accent = accent
-        self.onAccent = onAccent
-        self.card = card
-        self.primaryText = primaryText
-        self.secondaryText = secondaryText
-        self.danger = danger
-        self.border = border
+    /// Takes the colors of the app's theme (`FiresioDefaultTheme` when none is given).
+    public init(_ theme: some FiresioTheme = FiresioDefaultTheme()) {
+        self.accent = theme.accent
+        self.onAccent = theme.onAccent
+        self.card = theme.card
+        self.primaryText = theme.primaryText
+        self.secondaryText = theme.secondaryText
+        self.danger = theme.danger
+        self.border = theme.border
     }
 }
 

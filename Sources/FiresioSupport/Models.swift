@@ -1,3 +1,5 @@
+import FiresioCore
+import FiresioNotifications
 import Foundation
 import SwiftUI
 
@@ -180,11 +182,34 @@ public struct SupportThread: Equatable, Codable, Sendable {
     }
 }
 
+/// Why a support call failed, in the words the support views show.
 public enum SupportFailure: Error, Equatable, Sendable {
+    /// No session, or the server refused it (401, 403).
     case unavailable
+    /// 429: too many requests.
     case rateLimited
+    /// Any other refusal, or an answer that could not be read.
     case rejected
+    /// The request never got an answer.
     case offline
+
+    /// Maps a `FiresioHTTPClient` failure onto the cases the support views show.
+    public init(_ error: FiresioError) {
+        switch error {
+        case .notAuthenticated:
+            self = .unavailable
+        case .transport, .invalidResponse:
+            self = .offline
+        case .api(let api):
+            switch api.status {
+            case 401, 403: self = .unavailable
+            case 429: self = .rateLimited
+            default: self = .rejected
+            }
+        case .decoding, .encoding, .invalidURL:
+            self = .rejected
+        }
+    }
 }
 
 public struct SupportDraft: Equatable, Sendable {
@@ -233,49 +258,56 @@ public struct SupportBannerConfig: Equatable, Sendable {
     }
 }
 
-/// Visual tokens injected by each Firesio iOS app so the shared Support UI looks 100% native to the host app.
+/// What the support views draw with: the app's `FiresioTheme` plus the support-only words and switches.
 public struct SupportTheme: Sendable {
     public let appName: String
     public let teamName: String
     public let accent: Color
+    public let onAccent: Color
     public let canvas: Color
     public let card: Color
+    public let primaryText: Color
     public let incomingBubble: Color
     public let incomingText: Color
     public let outgoingBubble: Color
     public let outgoingText: Color
     public let secondaryText: Color
     public let danger: Color
+    public let border: Color
     public let earlyAccessBanner: SupportBannerConfig?
     public let showOptionalEmailField: Bool
+    /// The same colors for the notification views the support screens embed.
+    public let notificationTheme: NotificationTheme
 
+    /// - Parameters:
+    ///   - appName: the app's name, used in the banner and the default team name.
+    ///   - teamName: who answers in the chat; "<appName> Team" (localized) when `nil`.
+    ///   - colors: the app's theme (`FiresioDefaultTheme` when none is given).
+    ///   - earlyAccessBanner: the callout atop the hub; the early-access text when `nil`.
+    ///   - showOptionalEmailField: whether the compose sheet asks for a reply address.
     public init(
         appName: String,
         teamName: String? = nil,
-        accent: Color = .accentColor,
-        canvas: Color = Color(red: 0.96, green: 0.96, blue: 0.97),
-        card: Color = .white,
-        incomingBubble: Color = Color(red: 0.92, green: 0.92, blue: 0.94),
-        incomingText: Color = .primary,
-        outgoingBubble: Color? = nil,
-        outgoingText: Color = .white,
-        secondaryText: Color = .secondary,
-        danger: Color = .red,
+        colors: some FiresioTheme = FiresioDefaultTheme(),
         earlyAccessBanner: SupportBannerConfig? = nil,
         showOptionalEmailField: Bool = false
     ) {
         self.appName = appName
         self.teamName = teamName ?? String(format: SupportStrings.text("chat.team_name"), appName)
-        self.accent = accent
-        self.canvas = canvas
-        self.card = card
-        self.incomingBubble = incomingBubble
-        self.incomingText = incomingText
-        self.outgoingBubble = outgoingBubble ?? accent
-        self.outgoingText = outgoingText
-        self.secondaryText = secondaryText
-        self.danger = danger
+        self.accent = colors.accent
+        self.onAccent = colors.onAccent
+        self.canvas = colors.canvas
+        self.card = colors.card
+        self.primaryText = colors.primaryText
+        self.incomingBubble = colors.incomingBubble
+        self.incomingText = colors.incomingText
+        self.outgoingBubble = colors.outgoingBubble
+        self.outgoingText = colors.outgoingText
+        self.secondaryText = colors.secondaryText
+        self.danger = colors.danger
+        self.border = colors.border
         self.earlyAccessBanner = earlyAccessBanner ?? .earlyAccess(appName: appName)
         self.showOptionalEmailField = showOptionalEmailField
+        self.notificationTheme = NotificationTheme(colors)
     }
 }

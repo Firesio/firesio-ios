@@ -1,3 +1,4 @@
+import FiresioCore
 import Foundation
 
 public enum NotificationDeliveryMode: String, Codable, Equatable, Sendable {
@@ -62,96 +63,91 @@ private struct PatchPreferencesBody: Encodable {
     let updates: [PreferenceUpdateItem]
 }
 
+/// Why a preferences call failed.
 public enum NotificationPreferencesFailure: Error, Equatable, Sendable {
+    /// No session, or the server refused it (401, 403).
     case unauthorized
+    /// The server refused the input (400, 422) or the update was empty.
     case rejected
+    /// The request never got an answer.
     case offline
+    /// Anything else (a 5xx, an answer that could not be read).
     case unavailable
+
+    /// Maps a `FiresioHTTPClient` failure onto the four cases of this API.
+    public init(_ error: FiresioError) {
+        switch error {
+        case .notAuthenticated:
+            self = .unauthorized
+        case .transport:
+            self = .offline
+        case .api(let api):
+            switch api.status {
+            case 401, 403: self = .unauthorized
+            case 400, 422: self = .rejected
+            default: self = .unavailable
+            }
+        case .encoding:
+            self = .rejected
+        case .invalidResponse, .decoding, .invalidURL:
+            self = .unavailable
+        }
+    }
 }
 
+/// Where the preferences live and how to reach them.
 public struct NotificationPreferencesClientConfig: Sendable {
-    public let baseURL: URL
+    /// The app's shared HTTP client (base URL, token, headers, refresh on 401).
+    public let http: FiresioHTTPClient
+    /// The preferences endpoint under the base URL.
     public let endpointPath: String
-    public let authToken: @Sendable () async -> String?
+    /// Headers added to each call, read at each call.
     public let extraHeaders: (@Sendable () async -> [String: String])?
-    public let session: URLSession
 
     public init(
-        baseURL: URL,
+        http: FiresioHTTPClient,
         endpointPath: String = "/api/v1/notifications/preferences",
-        authToken: @escaping @Sendable () async -> String?,
-        extraHeaders: (@Sendable () async -> [String: String])? = nil,
-        session: URLSession = .shared
+        extraHeaders: (@Sendable () async -> [String: String])? = nil
     ) {
-        self.baseURL = baseURL
+        self.http = http
         self.endpointPath = endpointPath
-        self.authToken = authToken
         self.extraHeaders = extraHeaders
-        self.session = session
     }
 }
 
 /// Async HTTP client for `@firesio/app/notify/preferences` (`GET` and `PATCH`).
 public actor NotificationPreferencesClient {
     private let config: NotificationPreferencesClientConfig
-    private let decoder = JSONDecoder()
-    private let encoder = JSONEncoder()
 
     public init(config: NotificationPreferencesClientConfig) {
         self.config = config
     }
 
+    /// `GET` the person's resolved preferences.
     public func fetch() async -> Result<ResolvedPreferencesResponse, NotificationPreferencesFailure> {
-        await send(method: "GET", body: nil)
+        await send(FiresioRequest(.get, path: config.endpointPath))
     }
 
+    /// `PATCH` some switches and get the resolved preferences back.
     public func update(_ updates: [PreferenceUpdateItem]) async -> Result<ResolvedPreferencesResponse, NotificationPreferencesFailure> {
         guard !updates.isEmpty else { return .failure(.rejected) }
-        guard let body = try? encoder.encode(PatchPreferencesBody(updates: updates)) else {
-            return .failure(.rejected)
+        do {
+            let request = try FiresioRequest.json(.patch, path: config.endpointPath, body: PatchPreferencesBody(updates: updates))
+            return await send(request)
+        } catch {
+            return .failure(NotificationPreferencesFailure(error))
         }
-        return await send(method: "PATCH", body: body)
     }
 
-    private func send(method: String, body: Data?) async -> Result<ResolvedPreferencesResponse, NotificationPreferencesFailure> {
-        guard let token = await config.authToken(), !token.isEmpty else {
-            return .failure(.unauthorized)
-        }
-        let cleanedPath = config.endpointPath.hasPrefix("/") ? String(config.endpointPath.dropFirst()) : config.endpointPath
-        let url = config.baseURL.appendingPathComponent(cleanedPath)
-        var request = URLRequest(url: url)
-        request.httpMethod = method
-        request.timeoutInterval = 15
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        if let body {
-            request.httpBody = body
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        }
+    private func send(_ request: FiresioRequest) async -> Result<ResolvedPreferencesResponse, NotificationPreferencesFailure> {
+        var request = request
         if let extra = await config.extraHeaders?() {
-            for (key, value) in extra {
-                request.setValue(value, forHTTPHeaderField: key)
-            }
+            request.headers.merge(extra) { _, new in new }
         }
-
         do {
-            let (data, response) = try await config.session.data(for: request)
-            guard let http = response as? HTTPURLResponse else { return .failure(.unavailable) }
-            switch http.statusCode {
-            case 200...299:
-                guard let decoded = try? decoder.decode(ResolvedPreferencesResponse.self, from: data) else {
-                    return .failure(.unavailable)
-                }
-                return .success(decoded)
-            case 401, 403:
-                return .failure(.unauthorized)
-            case 400, 422:
-                return .failure(.rejected)
-            default:
-                return .failure(.unavailable)
-            }
+            return .success(try await config.http.send(request, decoding: ResolvedPreferencesResponse.self))
         } catch {
-            return .failure(.offline)
+            return .failure(NotificationPreferencesFailure(error))
         }
     }
 }
