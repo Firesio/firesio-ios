@@ -14,6 +14,7 @@ let package = Package(
         .library(name: "FiresioCore", targets: ["FiresioCore"]),
         .library(name: "FiresioSupport", targets: ["FiresioSupport"]),
         .library(name: "FiresioNotifications", targets: ["FiresioNotifications"]),
+        .library(name: "FiresioBilling", targets: ["FiresioBilling"]),
     ],
     targets: [
         .target(
@@ -36,6 +37,11 @@ let package = Package(
             ],
             swiftSettings: swift6
         ),
+        .target(
+            name: "FiresioBilling",
+            dependencies: ["FiresioCore"],
+            swiftSettings: swift6
+        ),
         // Test-only helpers (a URLProtocol fake server); no product exposes it.
         .target(
             name: "FiresioTestSupport",
@@ -56,6 +62,11 @@ let package = Package(
         .testTarget(
             name: "FiresioSupportTests",
             dependencies: ["FiresioSupport", "FiresioCore", "FiresioTestSupport"],
+            swiftSettings: swift6
+        ),
+        .testTarget(
+            name: "FiresioBillingTests",
+            dependencies: ["FiresioBilling", "FiresioCore", "FiresioTestSupport"],
             swiftSettings: swift6
         ),
     ]

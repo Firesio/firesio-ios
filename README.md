@@ -42,6 +42,26 @@ Notification permission, server-side topic preferences (`@firesio/app/notify/pre
 - `PushTokenRegistrar(http:)`: `register(deviceToken:)` from `didRegisterForRemoteNotificationsWithDeviceToken` (`PUT /api/v1/push/token`, `enabled` tells whether the server will push), `unregister()` at logout.
 - `FiresioPushPayload.url(fromUserInfo:)`: the deep link of a push (`url`, else `aps.url`).
 
+### FiresioBilling
+
+The App Store engine for `@firesio/app/server` billing (`GET /api/v1/billing`, `POST /api/v1/billing/restore`, ticket 60 section 2.3). No paywall UI: the app draws its own (or uses StoreKit's views) and asks the engine.
+
+- `BillingEngine(http:store:cache:offlineGrace:handler:)` (actor): `start()` at launch listens to `Transaction.updates` and handles `Transaction.unfinished`; `products(_:)` in the order asked; `purchase(_:appAccountToken:)` with the account's UUID; `restorePurchases()` (`AppStore.sync`, then every `currentEntitlements` JWS to the server); `syncEntitlements()` without the sync (after an account is made); `refresh()`, `load()` and `current()` for the server's `BillingSnapshot`; `snapshots()` streams every new one; `forget()` at logout.
+- Every verified transaction is sent to `/billing/restore` and finished only once the server took it, so a crash or a lost network never loses a purchase (StoreKit hands it out again). Products the app delivers itself (a consumable with its own endpoint) go through `handler` (`.handled`, `.later`, `.standard`).
+- `BillingSnapshot`: `plan`, `source`, `state` (the contract's `SubscriptionState`, `isPaying`), `environment`, `periodEndsAt`, `willRenew`, `features` (`allows(_:)`, `feature(_:)`, `remaining`), `evaluatedAt`, `extra`. An unknown word reads as `.unknown`, never as a failure.
+- Offline: the last snapshot is kept (`UserDefaultsBillingCache`, an App Group suite for extensions) and `load()` serves it when the server cannot be reached (offline, 5xx, 429) for `offlineGrace` (72 hours by default) after the device received it. A refusal (401, 403) is never covered by the cache.
+- A purchase made by a StoreKit view: give it `.inAppPurchaseOptions { _ in [.appAccountToken(token)] }` and hand its result to `engine.process(result)`.
+- StoreKit sits behind `StoreGateway` (`AppStoreGateway` is the real one), so the app's tests give a fake.
+
+```swift
+let billing = BillingEngine(http: http, cache: UserDefaultsBillingCache(suiteName: "group.com.example.app"))
+await billing.start()
+let products = try await billing.products(["pro.monthly", "pro.yearly"])
+if case .purchased(_, let snapshot) = try await billing.purchase("pro.yearly", appAccountToken: accountID) { ... }
+let reading = await billing.load()   // .live, .cached within the grace, or .unavailable
+if reading.snapshot?.allows("exports") == true { ... }
+```
+
 ## Development
 
 ```sh
