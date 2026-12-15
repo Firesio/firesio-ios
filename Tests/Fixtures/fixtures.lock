@@ -1,8 +1,7 @@
 {
   "package": "@firesio/app",
-  "version": "5.2.0",
-  "source": "platform checkout",
-  "commit": "4b0eb3dadf652f853f8fc3108fcefb8bf7a18920",
+  "version": "5.3.0",
+  "source": "installed package",
   "files": {
     "README.md": "cab05f308b2695b22a7a764db265c5bdf915d8e8bc770b04eed6565b28948e15",
     "billing/account-blocked.json": "1c375069acaa8c09b0e6226949bef67239d898c3700e4edca73de0e13cc04ebd",
