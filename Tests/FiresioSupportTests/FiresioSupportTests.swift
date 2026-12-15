@@ -44,5 +44,6 @@ struct FiresioSupportTests {
             #expect(!value.contains("—"))
         }
         #expect(SupportCategory.featureRequest.title != "category.feature_request.title")
+        #expect(SupportCategory.allCases == [.bug, .question, .featureRequest, .billing])
     }
 }

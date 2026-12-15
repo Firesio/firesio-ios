@@ -3,9 +3,9 @@ import SwiftUI
 
 /// Categories supported by `@firesio/app/server/support` (`POST /api/v1/support/tickets`).
 public enum SupportCategory: String, CaseIterable, Identifiable, Codable, Sendable {
-    case featureRequest = "feature_request"
     case bug
     case question
+    case featureRequest = "feature_request"
     case billing
 
     public var id: String { rawValue }
@@ -196,7 +196,7 @@ public struct SupportDraft: Equatable, Sendable {
     public var uploadIDs: [String]
 
     public init(
-        category: SupportCategory = .featureRequest,
+        category: SupportCategory = .bug,
         subject: String = "",
         body: String = "",
         email: String = "",

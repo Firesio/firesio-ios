@@ -19,7 +19,7 @@ public struct SupportComposeSheet: View {
 
     public init(
         controller: SupportController,
-        initialCategory: SupportCategory = .featureRequest,
+        initialCategory: SupportCategory = .bug,
         onCreated: @escaping (String, String) -> Void
     ) {
         self.controller = controller
