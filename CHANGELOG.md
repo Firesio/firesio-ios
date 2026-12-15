@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.1.0 (unreleased)
+## 2.1.0 (2026-12-15)
 
 Sends everything Apple gives at a Sign in with Apple, for `@firesio/app` 6.0 to keep (ticket 65 of the platform repo). Nothing breaks: a server before 6.0 ignores the new fields and the new header.
 
