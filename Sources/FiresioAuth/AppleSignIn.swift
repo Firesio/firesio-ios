@@ -1,4 +1,5 @@
 import CryptoKit
+import FiresioCore
 import Foundation
 import Security
 #if canImport(AuthenticationServices)
@@ -58,7 +59,8 @@ public extension AppleIDCredential {
             givenName: Self.nonEmpty(credential.fullName?.givenName),
             familyName: Self.nonEmpty(credential.fullName?.familyName),
             email: Self.nonEmpty(credential.email),
-            realUserStatus: credential.realUserStatus.rawValue
+            realUserStatus: credential.realUserStatus.rawValue,
+            userID: Self.nonEmpty(credential.user)
         )
     }
 
@@ -76,6 +78,54 @@ public extension AppleNonce {
 }
 #endif
 
+/// Where `AuthSession` asks Apple whether the Apple ID the device signed in with is still valid, and
+/// hears that the person revoked it. A protocol so tests fake Apple.
+public protocol AppleCredentialSource: Sendable {
+    /// `ASAuthorizationAppleIDProvider.getCredentialState(forUserID:)`; `.unknown` when Apple cannot say.
+    func state(forUserID userID: String) async -> AppleCredentialState
+    /// One element each time Apple posts `credentialRevokedNotification`; ends when the stream is dropped.
+    func revocations() -> AsyncStream<Void>
+}
+
+/// Apple's own answers (`ASAuthorizationAppleIDProvider`).
+public struct SystemAppleCredentialSource: AppleCredentialSource {
+    public init() {}
+
+    public func state(forUserID userID: String) async -> AppleCredentialState {
+        #if canImport(AuthenticationServices)
+        do {
+            switch try await ASAuthorizationAppleIDProvider().credentialState(forUserID: userID) {
+            case .authorized: return .authorized
+            case .revoked: return .revoked
+            case .notFound: return .notFound
+            case .transferred: return .transferred
+            @unknown default: return .unknown
+            }
+        } catch {
+            return .unknown
+        }
+        #else
+        return .unknown
+        #endif
+    }
+
+    public func revocations() -> AsyncStream<Void> {
+        #if canImport(AuthenticationServices)
+        AsyncStream { continuation in
+            let task = Task {
+                for await _ in NotificationCenter.default.notifications(named: ASAuthorizationAppleIDProvider.credentialRevokedNotification) {
+                    continuation.yield()
+                }
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+        #else
+        AsyncStream { $0.finish() }
+        #endif
+    }
+}
+
 #if os(iOS)
 /// Shows Apple's own sheet and returns what it gives, for apps that do not use
 /// `SignInWithAppleButton`: a credential to sign in with, or the fresh one-time code that
@@ -85,8 +135,12 @@ public final class AppleAuthorizationSheet: NSObject {
     private var pending: CheckedContinuation<ASAuthorization, any Error>?
     /// Held while the sheet is up: the controller does not keep itself.
     private var controller: ASAuthorizationController?
+    private let anchor: (@MainActor () -> ASPresentationAnchor)?
 
-    public override init() {
+    /// - Parameter anchor: the window the sheet is shown over. By default the application's key
+    ///   window; an app extension has no application object, so it passes its own.
+    public init(anchor: (@MainActor () -> ASPresentationAnchor)? = nil) {
+        self.anchor = anchor
         super.init()
     }
 
@@ -150,7 +204,9 @@ extension AppleAuthorizationSheet: ASAuthorizationControllerDelegate {
 extension AppleAuthorizationSheet: ASAuthorizationControllerPresentationContextProviding {
     public nonisolated func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
         MainActor.assumeIsolated {
-            let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            if let anchor { return anchor() }
+            // Not `UIApplication.shared`: it does not compile into an app extension (FiresioApplication).
+            let scenes = FiresioApplication.shared?.connectedScenes.compactMap { $0 as? UIWindowScene } ?? []
             let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
             if let window = scene?.keyWindow ?? scene?.windows.first { return window }
             return scene.map { UIWindow(windowScene: $0) } ?? ASPresentationAnchor()

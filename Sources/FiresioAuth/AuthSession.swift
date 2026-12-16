@@ -11,11 +11,12 @@ import os
 ///   anonymous account: a server challenge, a NEW App Attest key attested over it, then
 ///   `POST /auth/anonymous`. One bootstrap runs at a time and every caller shares it. A device that
 ///   cannot attest gets `AuthError.attestationUnsupported`, never an unattested account.
-/// - `refresh()` rotates both tokens and stores them; concurrent callers share one call.
+/// - `refresh()` rotates both tokens and stores them; concurrent callers share one call, and a
+///   process that shares the store (an extension) may have rotated them first: its pair is used.
 /// - A refresh token the server refuses ends the session: `AuthEvent.sessionLost`, and no new
 ///   account is ever made on its own (that would orphan the old one and what it bought). The app
 ///   offers Sign in with Apple or calls `startNewAccount()`.
-public actor AuthSession: TokenProvider {
+public actor AuthSession: TokenProvider, LogoutHooks {
     /// When the anonymous account is made.
     public enum Bootstrap: Sendable, Equatable {
         /// At `start()`, and later when a call needs a session and there is none.
@@ -44,6 +45,16 @@ public actor AuthSession: TokenProvider {
         public var refreshConflictDelay: Duration
         /// The clock (tests).
         public var now: @Sendable () -> Date
+        /// Keeps the process alive while a refresh and the store write that follows it run (2.3).
+        public var backgroundExecution: any BackgroundExecution
+        /// How long the hooks of `beforeLogout(_:)` have in all (2.3).
+        public var logoutHookTimeout: Duration
+        /// Where Apple's credential state is asked (`SystemAppleCredentialSource`; tests give a fake) (2.3).
+        public var appleCredentials: any AppleCredentialSource
+        /// After a failed bootstrap that a call started by itself, the wait before the next try: this
+        /// many seconds, doubled for each failure in a row, at most `bootstrapRetryMax` (2.3).
+        public var bootstrapRetryBase: TimeInterval
+        public var bootstrapRetryMax: TimeInterval
 
         public init(
             apiPrefix: String = "api/v1",
@@ -53,7 +64,12 @@ public actor AuthSession: TokenProvider {
             refreshLeeway: TimeInterval = 60,
             keyTakenRetries: Int = 2,
             refreshConflictDelay: Duration = .milliseconds(500),
-            now: @escaping @Sendable () -> Date = { Date() }
+            now: @escaping @Sendable () -> Date = { Date() },
+            backgroundExecution: any BackgroundExecution = SystemBackgroundExecution(),
+            logoutHookTimeout: Duration = .seconds(5),
+            appleCredentials: any AppleCredentialSource = SystemAppleCredentialSource(),
+            bootstrapRetryBase: TimeInterval = 5,
+            bootstrapRetryMax: TimeInterval = 300
         ) {
             self.apiPrefix = apiPrefix
             self.deviceLabel = deviceLabel
@@ -63,6 +79,11 @@ public actor AuthSession: TokenProvider {
             self.keyTakenRetries = keyTakenRetries
             self.refreshConflictDelay = refreshConflictDelay
             self.now = now
+            self.backgroundExecution = backgroundExecution
+            self.logoutHookTimeout = logoutHookTimeout
+            self.appleCredentials = appleCredentials
+            self.bootstrapRetryBase = bootstrapRetryBase
+            self.bootstrapRetryMax = bootstrapRetryMax
         }
     }
 
@@ -72,17 +93,27 @@ public actor AuthSession: TokenProvider {
     let http: FiresioHTTPClient
     let options: Options
     let logger: Logger
-    private let store: any SessionStore
+    let store: any SessionStore
     private let attestor: any DeviceAttestor
-    private let broadcaster = EventBroadcaster<AuthEvent>()
+    let broadcaster = EventBroadcaster<AuthEvent>()
+    let credentialBroadcaster = EventBroadcaster<AppleCredentialState>()
 
-    private var session: FiresioSession?
-    private var loaded = false
-    private var lost = false
+    var session: FiresioSession?
+    var loaded = false
+    var lost = false
     /// Logout and deletion end the session on purpose: a refusal meanwhile is not "lost".
     private var endingSession = 0
     private var bootstrapTask: Task<Result<FiresioSession, AuthError>, Never>?
-    private var refreshTask: Task<Result<FiresioSession, AuthError>, Never>?
+    var refreshTask: Task<Result<FiresioSession, AuthError>, Never>?
+    var logoutHooks: [@Sendable () async -> Void] = []
+    var appleState: AppleCredentialState?
+    var revocationTask: Task<Void, Never>?
+    private var bootstrapFailures = 0
+    private var bootstrapRetryAt: Date?
+
+    /// Whether the store held a session that could not be read, which `start()` or the first call
+    /// then ignored (a new account is made in its place when a call needs one). Logged as a fault too.
+    public internal(set) var droppedUnreadableSession = false
 
     /// - Parameters:
     ///   - configuration: the server and build (the same one as the app's client).
@@ -110,6 +141,10 @@ public actor AuthSession: TokenProvider {
         self.logger = logger
         http = FiresioHTTPClient(configuration: configuration, tokenProvider: bridge, events: events, session: urlSession, logger: logger)
         bridge.attach(self)
+    }
+
+    deinit {
+        revocationTask?.cancel()
     }
 
     /// A new stream of what happens to the session from now on (no replay; read `currentAccount`).
@@ -147,6 +182,8 @@ public actor AuthSession: TokenProvider {
         if session == nil, bootstrapMode == .atLaunch {
             _ = try? await runBootstrap(profile: options.profile)
         }
+        observeAppleRevocations()
+        await checkAppleCredential()
         return session?.account
     }
 
@@ -170,12 +207,27 @@ public actor AuthSession: TokenProvider {
 
     /// The access token, refreshed first when it is about to expire; makes the anonymous account
     /// when there is no session. `nil` when there is none and none could be made, or it is lost.
+    /// A bootstrap that a call started and that failed is not tried again at once: the next calls
+    /// answer `nil` until its wait is over (`Options.bootstrapRetryBase`).
     public func accessToken() async -> String? {
+        if session == nil, let retryAt = bootstrapRetryAt, options.now() < retryAt { return nil }
         guard let current = try? await ensureSession(profile: options.profile) else { return nil }
-        if current.accessExpired(at: options.now(), leeway: options.refreshLeeway) {
-            if let fresh = try? await refresh() { return fresh.accessToken }
-            if lost { return nil }
-        }
+        return await freshAccessToken(of: current)
+    }
+
+    /// The access token of the session there is, refreshed first when it is about to expire, and
+    /// never making an account: `nil` when there is none or it is lost.
+    public func accessTokenIfSignedIn() async -> String? {
+        try? loadIfNeeded()
+        adoptNewerStoredSession()
+        guard let current = session, !lost else { return nil }
+        return await freshAccessToken(of: current)
+    }
+
+    private func freshAccessToken(of current: FiresioSession) async -> String? {
+        guard current.accessExpired(at: options.now(), leeway: options.refreshLeeway) else { return current.accessToken }
+        if let fresh = try? await refresh() { return fresh.accessToken }
+        if lost { return nil }
         return current.accessToken
     }
 
@@ -184,103 +236,34 @@ public actor AuthSession: TokenProvider {
         try? await refresh().accessToken
     }
 
+    /// The token after the server refused `rejected`: the session's current one when it already
+    /// moved on (another request refreshed, or another process rotated it), else a refresh. A refresh
+    /// that fails for a reason that passes (offline, a server error) is `.transient`, so the caller
+    /// is not told "401" about a session that is not lost.
+    public func refreshToken(replacing rejected: String) async -> TokenRefreshResult {
+        do throws(AuthError) {
+            return .refreshed(try await refresh(replacing: rejected).accessToken)
+        } catch {
+            return error.tokenRefreshResult
+        }
+    }
+
     /// The access token as stored, without a bootstrap or a refresh (the auth calls' own client).
     func storedAccessToken() -> String? {
         lost ? nil : session?.accessToken
     }
 
-    // MARK: - Refresh
-
-    /// Rotates the session (`POST /auth/refresh`) and stores both new tokens. Concurrent calls share
-    /// one request. A refusal (401) marks the session lost and publishes `sessionLost`.
-    ///
-    /// A 409 `refresh_conflict` means another process sharing the store (an extension, a second
-    /// launch) rotated the same refresh token within the server's 30 seconds: the session is NOT
-    /// lost. The session is read again from the store and, when its refresh token changed, used as it
-    /// is (no call); otherwise the refresh is sent once more. A second conflict that the store still
-    /// does not explain fails with `AuthError.refreshConflict`, and the session stays.
-    @discardableResult
-    public func refresh() async throws(AuthError) -> FiresioSession {
-        let task: Task<Result<FiresioSession, AuthError>, Never>
-        if let refreshTask {
-            task = refreshTask
-        } else {
-            task = Task { await self.performRefresh() }
-            refreshTask = task
-        }
-        let result = await task.value
-        if refreshTask == task { refreshTask = nil }
-        return try result.get()
-    }
-
-    private func performRefresh() async -> Result<FiresioSession, AuthError> {
-        do {
-            try loadIfNeeded()
-        } catch {
-            return .failure(error)
-        }
-        guard let current = session else { return .failure(.noSession) }
-        if lost { return .failure(.sessionLost) }
-        let first = await rotate(current)
-        guard case .failure(.refreshConflict) = first else { return first }
-        logger.notice("refresh_conflict: another process rotated the session; reading the store again")
-        if let stored = adoptStoredRotation(of: current) { return .success(stored) }
-        if options.refreshConflictDelay > .zero {
-            try? await Task.sleep(for: options.refreshConflictDelay)
-            if let stored = adoptStoredRotation(of: current) { return .success(stored) }
-        }
-        let second = await rotate(current)
-        guard case .failure(.refreshConflict) = second else { return second }
-        if let stored = adoptStoredRotation(of: current) { return .success(stored) }
-        logger.notice("refresh_conflict again; the session is kept and the refresh fails for now")
-        return second
-    }
-
-    /// One `POST /auth/refresh` with `current`'s refresh token; a 401 marks the session lost.
-    private func rotate(_ current: FiresioSession) async -> Result<FiresioSession, AuthError> {
-        let fresh: FiresioSession
-        do throws(FiresioError) {
-            let request = try FiresioRequest.json(.post, path: path("auth/refresh"), body: RefreshBody(refreshToken: current.refreshToken), requiresAuth: false)
-            fresh = try await http.send(request, decoding: FiresioSession.self)
-        } catch {
-            if error.apiError?.status == 401 {
-                markLost()
-                return .failure(.sessionLost)
-            }
-            return .failure(AuthError(error))
-        }
-        guard session?.refreshToken == current.refreshToken else { return .failure(.noSession) }
-        guard fresh.account.id == current.account.id else {
-            logger.error("Refresh answered another account; the session is kept as it was")
-            return .failure(.request(.invalidResponse))
-        }
-        adopt(fresh)
-        return .success(fresh)
-    }
-
-    /// The session another process stored after rotating `current` (same account, another refresh
-    /// token), made this one's; `nil` when the store holds nothing newer or this one moved on.
-    private func adoptStoredRotation(of current: FiresioSession) -> FiresioSession? {
-        guard session?.refreshToken == current.refreshToken,
-              let stored = try? store.load(),
-              stored.account.id == current.account.id,
-              stored.refreshToken != current.refreshToken else { return nil }
-        adopt(stored)
-        return stored
-    }
-
-    private func markLost() {
-        lost = true
-        if endingSession == 0 {
-            logger.notice("The server refused the refresh token; the session is lost")
-            broadcaster.publish(.sessionLost)
-        }
+    /// Registers `hook` to run when `logout()` is called, while the session still works and before
+    /// it asks the server to end it (the push token is removed here, with the OLD session).
+    public func beforeLogout(_ hook: @escaping @Sendable () async -> Void) {
+        logoutHooks.append(hook)
     }
 
     // MARK: - Bootstrap
 
     private func ensureSession(profile: [String: FiresioJSONValue]?) async throws(AuthError) -> FiresioSession {
         try loadIfNeeded()
+        adoptNewerStoredSession()
         if let session {
             if lost { throw .sessionLost }
             return session
@@ -305,9 +288,18 @@ public actor AuthSession: TokenProvider {
         let result = await attemptAnonymousAccount(profile: profile)
         switch result {
         case .success(let made):
+            bootstrapFailures = 0
+            bootstrapRetryAt = nil
             adopt(made)
         case .failure(let error):
             logger.error("No anonymous account was made: \(String(describing: error), privacy: .public)")
+            // A device that cannot attest costs no request to ask again; every other failure
+            // (a challenge, a key, an attestation, the account call) does, so it is not repeated at once.
+            if error != .attestationUnsupported {
+                bootstrapFailures += 1
+                let wait = min(options.bootstrapRetryMax, options.bootstrapRetryBase * pow(2, Double(min(bootstrapFailures - 1, 20))))
+                bootstrapRetryAt = options.now().addingTimeInterval(wait)
+            }
             broadcaster.publish(.bootstrapFailed(error))
         }
         return result
@@ -354,19 +346,26 @@ public actor AuthSession: TokenProvider {
 
     // MARK: - Shared steps
 
-    /// Makes `next` the session: in memory at once, then in the store. A store that refuses only
-    /// costs the next launch its session; this run keeps it, so it never makes a second account.
-    func adopt(_ next: FiresioSession) {
+    /// Makes `next` the session: in memory at once, then in the store (`persist`: not when it came
+    /// from the store). A store that refuses only costs the next launch its session; this run keeps
+    /// it, so it never makes a second account. A session that was lost and is replaced says so.
+    func adopt(_ next: FiresioSession, persist: Bool = true) {
         let previous = session?.account
+        let wasLost = lost
         session = next
         loaded = true
         lost = false
-        do {
-            try store.save(next)
-        } catch {
-            logger.error("The session could not be stored: \(String(describing: error), privacy: .public)")
+        if persist {
+            do {
+                try store.save(next)
+            } catch {
+                logger.error("The session could not be stored: \(String(describing: error), privacy: .public)")
+            }
         }
         if previous != next.account {
+            appleState = nil
+        }
+        if previous != next.account || wasLost {
             broadcaster.publish(.accountChanged(next.account))
         }
     }
@@ -377,6 +376,7 @@ public actor AuthSession: TokenProvider {
         session = nil
         lost = false
         loaded = true
+        appleState = nil
         do {
             try store.clear()
         } catch {
@@ -391,7 +391,8 @@ public actor AuthSession: TokenProvider {
             session = try store.load()
             loaded = true
         } catch .corrupt {
-            logger.error("The stored session is unreadable data; it is ignored")
+            logger.fault("The stored session is unreadable data: it is dropped, and the next call that needs a session makes a NEW account (droppedUnreadableSession)")
+            droppedUnreadableSession = true
             session = nil
             loaded = true
         } catch {
@@ -399,8 +400,22 @@ public actor AuthSession: TokenProvider {
         }
     }
 
+    /// The `beforeLogout(_:)` hooks, one after another, within `Options.logoutHookTimeout` in all.
+    func runLogoutHooks() async {
+        let hooks = logoutHooks
+        guard !hooks.isEmpty else { return }
+        let timeout = options.logoutHookTimeout
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { for hook in hooks { await hook() } }
+            group.addTask { try? await Task.sleep(for: timeout) }
+            await group.next()
+            group.cancelAll()
+        }
+    }
+
     func beginEnding() { endingSession += 1 }
     func endEnding() { endingSession -= 1 }
+    var isEnding: Bool { endingSession > 0 }
     var hasLiveSession: Bool { session != nil && !lost }
 
     /// Refreshes first when the stored access token is about to expire.
@@ -409,12 +424,14 @@ public actor AuthSession: TokenProvider {
         try await refresh()
     }
 
-    /// Sends a call that carries the bearer token; a 401 `unauthorized` refreshes once and sends it again.
+    /// Sends a call that carries the bearer token; a 401 `unauthorized` refreshes once (unless the
+    /// session already moved on from the token that was refused) and sends it again.
     func sendAuthorized(_ request: FiresioRequest) async throws(AuthError) -> FiresioResponse {
+        let sent = session?.accessToken
         do throws(AuthError) {
             return try await send(request)
         } catch where error.isUnauthorized {
-            try await refresh()
+            try await refresh(replacing: sent)
             return try await send(request)
         }
     }

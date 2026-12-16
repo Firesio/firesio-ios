@@ -26,11 +26,31 @@ public struct FakeResponse: Sendable {
     public var status: Int
     public var headers: [String: String]
     public var body: Data
+    /// When set, no answer comes back: the request fails with this `URLError` (offline, a dropped
+    /// connection), after the server has recorded it.
+    public var transportFailure: URLError.Code?
+    /// Seconds before the answer is delivered. The wait does not hold up other requests (a
+    /// `usleep` in a handler would: the system runs every `URLProtocol` on one thread).
+    public var delay: TimeInterval
 
-    public init(status: Int = 200, headers: [String: String] = [:], body: Data = Data()) {
+    public init(status: Int = 200, headers: [String: String] = [:], body: Data = Data(), transportFailure: URLError.Code? = nil, delay: TimeInterval = 0) {
         self.status = status
         self.headers = headers
         self.body = body
+        self.transportFailure = transportFailure
+        self.delay = delay
+    }
+
+    /// The same answer, delivered after `seconds`.
+    public func delayed(by seconds: TimeInterval) -> FakeResponse {
+        var copy = self
+        copy.delay = seconds
+        return copy
+    }
+
+    /// No answer at all: the request fails with `code` (the server saw it).
+    public static func failing(_ code: URLError.Code) -> FakeResponse {
+        FakeResponse(transportFailure: code)
     }
 
     /// An answer with a JSON body written as text.
@@ -131,6 +151,18 @@ final class FakeURLProtocol: URLProtocol, @unchecked Sendable {
             body: Self.body(of: request)
         )
         let answer = server.answer(recorded)
+        if answer.delay > 0 {
+            DispatchQueue.global().asyncAfter(deadline: .now() + answer.delay) { self.deliver(answer, for: url) }
+        } else {
+            deliver(answer, for: url)
+        }
+    }
+
+    private func deliver(_ answer: FakeResponse, for url: URL) {
+        if let failure = answer.transportFailure {
+            client?.urlProtocol(self, didFailWithError: URLError(failure))
+            return
+        }
         guard let response = HTTPURLResponse(url: url, statusCode: answer.status, httpVersion: "HTTP/1.1", headerFields: answer.headers) else {
             client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
             return

@@ -25,13 +25,21 @@ func sessionJSON(
     """
 }
 
-func storedSession(account: String = "acc_1", access: String = "a1", refresh: String = "r1", accessExpiresAt: Int64 = farFuture) -> FiresioSession {
+func storedSession(
+    account: String = "acc_1",
+    access: String = "a1",
+    refresh: String = "r1",
+    accessExpiresAt: Int64 = farFuture,
+    refreshExpiresAt: Int64 = farFuture,
+    appleUserID: String? = nil
+) -> FiresioSession {
     FiresioSession(
         account: FiresioAccount(id: account, authType: .anonymous, createdAt: 1_700_000_000_000),
         accessToken: access,
         accessExpiresAt: accessExpiresAt,
         refreshToken: refresh,
-        refreshExpiresAt: farFuture
+        refreshExpiresAt: refreshExpiresAt,
+        appleUserID: appleUserID
     )
 }
 
@@ -187,17 +195,44 @@ func makeAuth(
     store: InMemorySessionStore = InMemorySessionStore(),
     attestor: any DeviceAttestor = FakeAttestor(),
     profile: [String: FiresioJSONValue]? = nil,
-    now: @escaping @Sendable () -> Date = { Date(timeIntervalSince1970: 1_800_000_000) }
+    now: @escaping @Sendable () -> Date = { Date(timeIntervalSince1970: 1_800_000_000) },
+    configure: (inout AuthSession.Options) -> Void = { _ in }
 ) -> AuthSession {
-    AuthSession(
-        configuration: backend.server.configuration(),
+    makeAuth(backend.server, bootstrap: bootstrap, store: store, attestor: attestor, profile: profile, now: now, configure: configure)
+}
+
+/// The same over any `FakeServer` (a test with a server of its own).
+func makeAuth(
+    _ server: FakeServer,
+    bootstrap: AuthSession.Bootstrap = .whenNeeded,
+    store: any SessionStore = InMemorySessionStore(),
+    attestor: any DeviceAttestor = FakeAttestor(),
+    profile: [String: FiresioJSONValue]? = nil,
+    now: @escaping @Sendable () -> Date = { Date(timeIntervalSince1970: 1_800_000_000) },
+    configure: (inout AuthSession.Options) -> Void = { _ in }
+) -> AuthSession {
+    var options = AuthSession.Options(deviceLabel: "Test phone", profile: profile, channel: { .sandbox }, now: now)
+    configure(&options)
+    return AuthSession(
+        configuration: server.configuration(),
         bootstrap: bootstrap,
         store: store,
         attestor: attestor,
-        options: AuthSession.Options(deviceLabel: "Test phone", profile: profile, channel: { .sandbox }, now: now),
+        options: options,
         events: FiresioEvents(),
-        urlSession: backend.server.session
+        urlSession: server.session
     )
+}
+
+/// A clock a test moves by hand.
+final class TestClock: Sendable {
+    private let current = OSAllocatedUnfairLock(initialState: Date(timeIntervalSince1970: 1_800_000_000))
+
+    func advance(_ seconds: TimeInterval) {
+        current.withLock { $0 = $0.addingTimeInterval(seconds) }
+    }
+
+    var read: @Sendable () -> Date { { [current] in current.withLock { $0 } } }
 }
 
 struct OK: Decodable, Sendable {

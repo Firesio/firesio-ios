@@ -58,6 +58,11 @@ public struct FiresioSession: Codable, Sendable, Equatable, CustomStringConverti
     public var refreshExpiresAt: Int64
     /// What the app's server adds through its hooks (`onCreated`, `onLinked`, `me`); `[:]` when absent.
     public var extra: [String: FiresioJSONValue]
+    /// Apple's stable user id (`ASAuthorizationAppleIDCredential.user`) of the Apple ID this account
+    /// signed in with on this device, so `AuthSession.checkAppleCredential()` can ask Apple whether it
+    /// was revoked. Kept in the store with the session, never sent to the server; `nil` before a Sign
+    /// in with Apple, or when the credential gave none.
+    public var appleUserID: String?
 
     public init(
         account: FiresioAccount,
@@ -65,7 +70,8 @@ public struct FiresioSession: Codable, Sendable, Equatable, CustomStringConverti
         accessExpiresAt: Int64,
         refreshToken: String,
         refreshExpiresAt: Int64,
-        extra: [String: FiresioJSONValue] = [:]
+        extra: [String: FiresioJSONValue] = [:],
+        appleUserID: String? = nil
     ) {
         self.account = account
         self.accessToken = accessToken
@@ -73,10 +79,11 @@ public struct FiresioSession: Codable, Sendable, Equatable, CustomStringConverti
         self.refreshToken = refreshToken
         self.refreshExpiresAt = refreshExpiresAt
         self.extra = extra
+        self.appleUserID = appleUserID
     }
 
     private enum CodingKeys: String, CodingKey {
-        case account, accessToken, accessExpiresAt, refreshToken, refreshExpiresAt, extra
+        case account, accessToken, accessExpiresAt, refreshToken, refreshExpiresAt, extra, appleUserID
     }
 
     public init(from decoder: any Decoder) throws {
@@ -87,11 +94,18 @@ public struct FiresioSession: Codable, Sendable, Equatable, CustomStringConverti
         refreshToken = try container.decode(String.self, forKey: .refreshToken)
         refreshExpiresAt = try container.decode(Int64.self, forKey: .refreshExpiresAt)
         extra = try container.decodeIfPresent([String: FiresioJSONValue].self, forKey: .extra) ?? [:]
+        appleUserID = try container.decodeIfPresent(String.self, forKey: .appleUserID)
     }
 
     /// Whether the access token is past its expiry, or within `leeway` of it, at `now`.
     public func accessExpired(at now: Date, leeway: TimeInterval = 0) -> Bool {
         Double(accessExpiresAt) <= (now.timeIntervalSince1970 + leeway) * 1000
+    }
+
+    /// Whether the refresh token is past its expiry at `now`: the server would refuse it, so it is
+    /// not sent (the device clock decides, as it does for the access token).
+    public func refreshExpired(at now: Date) -> Bool {
+        Double(refreshExpiresAt) <= now.timeIntervalSince1970 * 1000
     }
 
     public var description: String {
@@ -147,6 +161,9 @@ public struct AppleIDCredential: Sendable, Equatable {
     /// Apple's guess that a real person is signing in (`ASUserDetectionStatus.rawValue`: 0 unsupported,
     /// 1 unknown, 2 likely real).
     public var realUserStatus: Int?
+    /// Apple's stable id of this Apple ID for the app's team (`ASAuthorizationAppleIDCredential.user`).
+    /// Not sent to the server; `AuthSession` keeps it to ask Apple later whether the person revoked it.
+    public var userID: String?
 
     public init(
         identityToken: String,
@@ -155,7 +172,8 @@ public struct AppleIDCredential: Sendable, Equatable {
         givenName: String? = nil,
         familyName: String? = nil,
         email: String? = nil,
-        realUserStatus: Int? = nil
+        realUserStatus: Int? = nil,
+        userID: String? = nil
     ) {
         self.identityToken = identityToken
         self.authorizationCode = authorizationCode
@@ -164,7 +182,27 @@ public struct AppleIDCredential: Sendable, Equatable {
         self.familyName = familyName
         self.email = email
         self.realUserStatus = realUserStatus
+        self.userID = userID
     }
+}
+
+/// Where Sign in with Apple stands for the Apple ID this device signed in with
+/// (`ASAuthorizationAppleIDProvider.getCredentialState`).
+public enum AppleCredentialState: String, Sendable, Equatable {
+    /// Still valid.
+    case authorized
+    /// The person revoked the app's access in Settings, or signed out of the Apple ID: the app
+    /// should treat the person as signed out of Apple (and offer to delete the account if it holds data).
+    case revoked
+    /// Apple has no such credential (the Apple ID was removed).
+    case notFound
+    /// The app moved to another team; the id changed.
+    case transferred
+    /// Apple could not say (offline, a service error): ask again later.
+    case unknown
+
+    /// Whether the person ended the link on purpose: `revoked` or `notFound`.
+    public var isRevoked: Bool { self == .revoked || self == .notFound }
 }
 
 /// What `AuthSession` tells the app, through `AuthSession.events()`.

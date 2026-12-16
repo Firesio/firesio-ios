@@ -1,6 +1,15 @@
 import FiresioCore
 import Foundation
 
+/// What one Sign in with Apple call is made of, kept apart so it can be sent twice.
+private struct AppleCall: Sendable {
+    let credential: AppleIDCredential
+    let nonce: AppleNonce
+    let mode: AppleSignInMode
+    let displayName: String?
+    let profile: [String: FiresioJSONValue]?
+}
+
 public extension AuthSession {
     // MARK: - Sign in with Apple
 
@@ -32,43 +41,28 @@ public extension AuthSession {
         profile: [String: FiresioJSONValue]? = nil
     ) async throws(AuthError) -> AppleSignInOutcome {
         try loadIfNeeded()
-        let withBearer: Bool
-        switch mode {
-        case .link:
-            try await bootstrap()
-            try await freshenIfExpiring()
-            withBearer = true
-        case .auto:
-            withBearer = hasLiveSession
-            if withBearer { try await freshenIfExpiring() }
-        case .signin:
-            withBearer = false
+        let apple = AppleCall(credential: credential, nonce: nonce, mode: mode, displayName: displayName, profile: profile)
+        let withBearer = try await bearerForApple(mode)
+        let response: FiresioResponse
+        do throws(AuthError) {
+            response = try await sendApple(apple, withBearer: withBearer)
+        } catch where mode == .auto && withBearer && error == .sessionLost {
+            // The bearer and its refresh were both refused: the session is gone. The server reads the
+            // bearer before the Apple token, so nothing of this attempt was spent: send it again
+            // the way a device with no session does.
+            response = try await sendApple(apple, withBearer: false)
         }
-        // Only `auto` without a session makes an account: the channel classifies it on the server.
-        let makesAccount = mode == .auto && !withBearer
-        let body = AppleBody(
-            identityToken: credential.identityToken,
-            nonce: nonce.raw,
-            mode: mode,
-            displayName: displayName ?? credential.displayName,
-            channel: makesAccount ? await options.channel() : nil,
-            authorizationCode: credential.authorizationCode,
-            givenName: credential.givenName,
-            familyName: credential.familyName,
-            email: credential.email,
-            realUserStatus: credential.realUserStatus,
-            profile: mode == .auto ? profile ?? options.profile : nil
-        )
-        let request = try encoded(.post, "auth/apple", body, requiresAuth: withBearer)
-        let response = withBearer ? try await sendAuthorized(request) : try await send(request)
         let answer: AppleAnswer
         do throws(FiresioError) {
             answer = try response.decode(AppleAnswer.self)
         } catch {
             throw .request(error)
         }
-        adopt(answer.session)
-        return AppleSignInOutcome(session: answer.session, linked: answer.linked ?? false, switchedFrom: answer.switchedFrom)
+        var session = answer.session
+        session.appleUserID = credential.userID ?? (mode == .link ? currentSession?.appleUserID : nil)
+        adopt(session)
+        observeAppleRevocations()
+        return AppleSignInOutcome(session: session, linked: answer.linked ?? false, switchedFrom: answer.switchedFrom)
     }
 
     // MARK: - Account
@@ -91,8 +85,9 @@ public extension AuthSession {
         return answer.account
     }
 
-    /// Signs this device out: `POST /auth/logout` revokes the session's family on the server, then
-    /// the stored session goes whatever the answer (offline, already revoked).
+    /// Signs this device out: the `beforeLogout(_:)` hooks run first (the push token goes here, with
+    /// the session that owns it), then `POST /auth/logout` revokes the session's family on the
+    /// server, then the stored session goes whatever the answer (offline, already revoked).
     ///
     /// An anonymous account cannot be reached again after this: offer it only to an account with an
     /// Apple ID, or warn. The next call that needs a session makes a new anonymous account.
@@ -104,6 +99,7 @@ public extension AuthSession {
         defer { endEnding() }
         var confirmed = false
         if hasLiveSession {
+            await runLogoutHooks()
             do throws(AuthError) {
                 _ = try await sendAuthorized(FiresioRequest(.post, path: path("auth/logout")))
                 confirmed = true
@@ -117,28 +113,80 @@ public extension AuthSession {
 
     /// Deletes the account on the server (`DELETE /account`, `{ confirm: true }`), then forgets the
     /// session. Calling it again after an interruption is safe: the server finishes the deletion. A
-    /// 401 means the deletion already went through (the tokens die with the account): it is done.
+    /// 401 answer to the DELETE itself means the deletion already went through (the tokens die with
+    /// the account): it is done.
+    ///
+    /// The DELETE goes with an access token that is good when it starts: an expiring one is
+    /// refreshed FIRST, and when that refresh is refused the session is lost, the account is
+    /// not known to be deleted, and nothing is wiped: `.sessionLost` is thrown and the stored session
+    /// stays until the person signs in again (Sign in with Apple `signin`, then ask again).
     ///
     /// - Parameter appleAuthorizationCode: a FRESH one-time code from Apple, asked for when the
     ///   person confirms (`AppleAuthorizationSheet.authorizationCode()`), so the server revokes the
     ///   Sign in with Apple grant. `nil` for an anonymous account or when the person cancelled Apple's
     ///   sheet: the deletion goes ahead.
     /// - Throws: `.noSession` when there is no account, `.sessionLost` when the session was already
-    ///   refused before this call (sign in again first), or the failure of the request.
+    ///   refused before this call or its refresh is refused now (sign in again first), or the
+    ///   failure of the request.
     func deleteAccount(appleAuthorizationCode: String? = nil) async throws(AuthError) {
         try loadIfNeeded()
+        adoptNewerStoredSession()
         guard currentSession != nil else { throw .noSession }
         guard !isSessionLost else { throw .sessionLost }
+        try await freshenIfExpiring()
         beginEnding()
         defer { endEnding() }
         let body = DeleteBody(confirm: true, appleAuthorizationCode: appleAuthorizationCode)
         do throws(AuthError) {
-            try await freshenIfExpiring()
             _ = try await sendAuthorized(try encoded(.delete, "account", body, requiresAuth: true))
         } catch where error == .sessionLost || error.isUnauthorized {
             logger.notice("The server no longer knows this session: the deletion is done")
         }
         forget()
+    }
+
+    /// Whether `POST /auth/apple` goes with the bearer. `link` needs a session. `auto` sends the
+    /// bearer when the session is live and can be refreshed; a session whose refresh the server
+    /// refuses (or whose refresh token is past its expiry) is lost, and `auto` then goes the way a
+    /// device with no session does, instead of failing the first tap on it.
+    private func bearerForApple(_ mode: AppleSignInMode) async throws(AuthError) -> Bool {
+        switch mode {
+        case .link:
+            try await bootstrap()
+            try await freshenIfExpiring()
+            return true
+        case .auto:
+            adoptNewerStoredSession()
+            guard hasLiveSession else { return false }
+            do throws(AuthError) {
+                try await freshenIfExpiring()
+                return true
+            } catch where error == .sessionLost {
+                return false
+            }
+        case .signin:
+            return false
+        }
+    }
+
+    private func sendApple(_ apple: AppleCall, withBearer: Bool) async throws(AuthError) -> FiresioResponse {
+        // Only `auto` without a session makes an account: the channel classifies it on the server.
+        let makesAccount = apple.mode == .auto && !withBearer
+        let body = AppleBody(
+            identityToken: apple.credential.identityToken,
+            nonce: apple.nonce.raw,
+            mode: apple.mode,
+            displayName: apple.displayName ?? apple.credential.displayName,
+            channel: makesAccount ? await options.channel() : nil,
+            authorizationCode: apple.credential.authorizationCode,
+            givenName: apple.credential.givenName,
+            familyName: apple.credential.familyName,
+            email: apple.credential.email,
+            realUserStatus: apple.credential.realUserStatus,
+            profile: apple.mode == .auto ? apple.profile ?? options.profile : nil
+        )
+        let request = try encoded(.post, "auth/apple", body, requiresAuth: withBearer)
+        return withBearer ? try await sendAuthorized(request) : try await send(request)
     }
 
     /// The live session, made first when there is none; `nil` when it is lost.
