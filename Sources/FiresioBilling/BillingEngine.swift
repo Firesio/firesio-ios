@@ -36,9 +36,10 @@ public enum BillingReading: Sendable, Equatable {
 /// The engine sells nothing by itself and decides nothing: it loads products, buys with the
 /// account's `appAccountToken`, hands every verified transaction to the server
 /// (`POST /api/v1/billing/restore`) and finishes it only once the server took it, so a crash or a
-/// lost network never loses a purchase (StoreKit hands it out again at the next `start()`). What the
+/// lost network never loses a purchase (StoreKit hands it out again at the next `start()`, and the
+/// engine asks again by itself, with a growing wait, while the server cannot be reached). What the
 /// account may do is the server's `BillingSnapshot`, kept on the device for an offline grace the app
-/// chooses (72 hours by default).
+/// chooses (72 hours by default), for the account it was read for and no other.
 public actor BillingEngine {
     /// The default offline grace: 72 hours.
     public static let defaultOfflineGrace: TimeInterval = 72 * 60 * 60
@@ -84,18 +85,32 @@ public actor BillingEngine {
         case userCancelled
     }
 
-    private let client: BillingClient
-    private let store: any StoreGateway
-    private let cache: any BillingCache
-    private let offlineGrace: TimeInterval
-    private let handler: TransactionHandler?
-    private let now: @Sendable () -> Date
-    private let logger: Logger
-    private let broadcast = SnapshotBroadcast()
+    /// The wait before the n-th (from 0) automatic retry of what the server did not take: 30 seconds,
+    /// doubled each time, at most 15 minutes.
+    public static let defaultRetryDelay: @Sendable (Int) -> Duration = { attempt in
+        .seconds(min(900, 30 * (1 << min(attempt, 10))))
+    }
 
-    private var latest: CachedBilling?
-    private var updatesTask: Task<Void, Never>?
-    private var inFlight: Set<UInt64> = []
+    let client: BillingClient
+    let store: any StoreGateway
+    let cache: any BillingCache
+    let offlineGrace: TimeInterval
+    let handler: TransactionHandler?
+    let now: @Sendable () -> Date
+    let logger: Logger
+    let broadcast = SnapshotBroadcast()
+    let accounts: (any SessionAccountSource)?
+    let retryDelay: @Sendable (Int) -> Duration
+
+    var latest: CachedBilling?
+    var updatesTask: Task<Void, Never>?
+    var unfinishedTask: Task<Void, Never>?
+    var retryTask: Task<Void, Never>?
+    var accountsTask: Task<Void, Never>?
+    var inFlight: Set<UInt64> = []
+    /// The account the engine reads for, from `accounts` (or `accountChanged(to:)`).
+    private var accountID: String?
+    private var accountKnown = false
 
     /// - Parameters:
     ///   - http: the app's shared client.
@@ -106,6 +121,11 @@ public actor BillingEngine {
     ///   - handler: the app's hook for transactions it delivers itself; `nil`: every one goes to the server.
     ///   - now: the clock (tests pass their own).
     ///   - logger: product and transaction ids only, never a JWS.
+    ///   - accounts: the session's account (`AuthSession`). With it the kept snapshot belongs to the
+    ///     account it was read for: another account (a Sign in with Apple that switched, a logout)
+    ///     never gets it, and the engine drops it when the account changes. Without it nothing is
+    ///     scoped, as before 2.3; tell the engine yourself with `accountChanged(to:)`.
+    ///   - retryDelay: the wait before each automatic retry of a transaction the server did not take.
     public init(
         http: FiresioHTTPClient,
         store: any StoreGateway = AppStoreGateway(),
@@ -114,7 +134,9 @@ public actor BillingEngine {
         path: String = "api/v1/billing",
         handler: TransactionHandler? = nil,
         now: @escaping @Sendable () -> Date = { Date() },
-        logger: Logger = FiresioLog.logger(category: "billing")
+        logger: Logger = FiresioLog.logger(category: "billing"),
+        accounts: (any SessionAccountSource)? = nil,
+        retryDelay: @escaping @Sendable (Int) -> Duration = BillingEngine.defaultRetryDelay
     ) {
         self.client = BillingClient(http: http, path: path)
         self.store = store
@@ -123,18 +145,31 @@ public actor BillingEngine {
         self.handler = handler
         self.now = now
         self.logger = logger
+        self.accounts = accounts
+        self.retryDelay = retryDelay
     }
 
     deinit {
         updatesTask?.cancel()
+        unfinishedTask?.cancel()
+        retryTask?.cancel()
+        accountsTask?.cancel()
     }
 
     // MARK: - Transactions
 
-    /// Listens to `Transaction.updates` and handles what `Transaction.unfinished` holds. Call once
-    /// at launch, as early as possible; calling again does nothing until `stop()`.
-    public func start() async {
+    /// Listens to `Transaction.updates` and handles what `Transaction.unfinished` holds (all of it
+    /// in one request, up to 100 a request). Call once at launch, as early as possible; calling
+    /// again does nothing until `stop()`.
+    ///
+    /// - Parameter awaitingUnfinished: whether this returns only after the unfinished transactions
+    ///   were handled (the default, as before: at most one request, which can take its 30 seconds
+    ///   timeout). Pass `false` at launch to return as soon as the engine listens: they are handled
+    ///   in a task of the engine's (`waitForUnfinished()` awaits it).
+    public func start(awaitingUnfinished: Bool = true) async {
         guard updatesTask == nil else { return }
+        _ = await currentAccount()
+        observeAccounts()
         let updates = store.updates()
         updatesTask = Task { [weak self] in
             for await verification in updates {
@@ -142,52 +177,28 @@ public actor BillingEngine {
                 await self.process(verification)
             }
         }
-        for verification in await store.unfinished() {
-            await process(verification)
+        if awaitingUnfinished {
+            await handleUnfinished()
+        } else {
+            unfinishedTask = Task { [weak self] in await self?.handleUnfinished() }
         }
     }
 
-    /// Stops listening to `Transaction.updates`.
+    /// Waits for the handling of the unfinished transactions that `start(awaitingUnfinished: false)` began.
+    public func waitForUnfinished() async {
+        await unfinishedTask?.value
+    }
+
+    /// Stops listening to `Transaction.updates` and ends the automatic retries.
     public func stop() {
         updatesTask?.cancel()
         updatesTask = nil
-    }
-
-    /// Handles one transaction: the app's handler first, else the server; finished only once
-    /// delivered. `start()` and `purchase` call it; an app calls it with the result of a StoreKit
-    /// view (`process(_ result: VerificationResult<Transaction>)`).
-    @discardableResult
-    public func process(_ verification: StoreVerification) async -> TransactionResult {
-        guard case .verified(let transaction) = verification else {
-            if case .unverified(let productID, let transactionID, let reason) = verification {
-                logger.error("Unverified transaction \(transactionID, privacy: .public) of \(productID, privacy: .public): \(reason, privacy: .public)")
-            }
-            return .unverified
-        }
-        guard inFlight.insert(transaction.id).inserted else { return .inProgress }
-        defer { inFlight.remove(transaction.id) }
-
-        if let handler {
-            switch await handler(transaction) {
-            case .handled:
-                await transaction.finish()
-                return .delivered(nil)
-            case .later:
-                return .deferred(nil)
-            case .standard:
-                break
-            }
-        }
-        do {
-            let result = try await client.restore(signedTransactions: [transaction.signedTransaction])
-            keep(result.billing)
-            await transaction.finish()
-            broadcast.publish(result.billing)
-            return .delivered(result.billing)
-        } catch {
-            logger.notice("Transaction \(transaction.id, privacy: .public) of \(transaction.productID, privacy: .public) left unfinished: the server did not take it")
-            return .deferred(error)
-        }
+        unfinishedTask?.cancel()
+        unfinishedTask = nil
+        retryTask?.cancel()
+        retryTask = nil
+        accountsTask?.cancel()
+        accountsTask = nil
     }
 
     // MARK: - Products and purchase
@@ -246,11 +257,10 @@ public actor BillingEngine {
         guard !signed.isEmpty else {
             return BillingRestoreResult(restored: 0, billing: try await refresh())
         }
+        let account = await currentAccount()
         do {
             let result = try await client.restore(signedTransactions: signed)
-            keep(result.billing)
-            broadcast.publish(result.billing)
-            return result
+            return BillingRestoreResult(restored: result.restored, billing: settle(result.billing, for: account))
         } catch {
             throw .server(error)
         }
@@ -273,13 +283,15 @@ public actor BillingEngine {
     // MARK: - Snapshot
 
     /// Reads `GET /api/v1/billing`, keeps it for offline use and tells `snapshots()`.
+    ///
+    /// Answers the newest snapshot there is: a read that was sent before a restore and answered
+    /// after it is older (`evaluatedAt`), is neither kept nor published, and gives way to the
+    /// restore's, so a purchase is never shown as the free plan again.
     @discardableResult
     public func refresh() async throws(BillingError) -> BillingSnapshot {
+        let account = await currentAccount()
         do {
-            let snapshot = try await client.snapshot()
-            keep(snapshot)
-            broadcast.publish(snapshot)
-            return snapshot
+            return settle(try await client.snapshot(), for: account)
         } catch {
             throw .server(error)
         }
@@ -291,7 +303,7 @@ public actor BillingEngine {
         do {
             return .live(try await refresh())
         } catch {
-            guard case .server(let failure) = error, Self.isUnreachable(failure), let kept = cached() else {
+            guard case .server(let failure) = error, failure.isTransient, let kept = cached() else {
                 return .unavailable(error)
             }
             return .cached(kept.snapshot, savedAt: kept.savedAt)
@@ -304,11 +316,13 @@ public actor BillingEngine {
         return .cached(kept.snapshot, savedAt: kept.savedAt)
     }
 
-    /// The kept snapshot when it was received within the grace.
+    /// The kept snapshot when it was received within the grace, and (with `accounts:` given) for the
+    /// account the engine reads for now. Before the engine has asked who that is (`start()`, or the
+    /// first read) nothing is served: it would be a guess.
     public func cached() -> CachedBilling? {
         if latest == nil { latest = cache.load() }
-        guard let latest, latest.isWithinGrace(offlineGrace, now: now()) else { return nil }
-        return latest
+        guard let kept = scoped(latest), kept.isWithinGrace(offlineGrace, now: now()) else { return nil }
+        return kept
     }
 
     /// Every snapshot the engine reads or receives from now on (a renewal or refund through
@@ -323,23 +337,72 @@ public actor BillingEngine {
         cache.clear()
     }
 
-    // MARK: - Private
+    // MARK: - Account
 
-    private func keep(_ snapshot: BillingSnapshot) {
-        let kept = CachedBilling(snapshot: snapshot, savedAt: now())
-        latest = kept
-        cache.save(kept)
+    /// Tells the engine which account it reads for. `AuthSession` does it through `accounts:`; an
+    /// app without it calls this when the account changes (Sign in with Apple that switched, a
+    /// logout). A kept snapshot of another account (or of none known) is dropped.
+    public func accountChanged(to id: String?) {
+        accountID = id
+        accountKnown = true
+        if let kept = latest ?? cache.load(), kept.accountID != id { forget() }
     }
 
-    private static func isUnreachable(_ error: FiresioError) -> Bool {
-        switch error {
-        case .transport, .invalidResponse:
-            return true
-        case .api(let api):
-            return api.kind == .serverError || api.kind == .unavailable || api.kind == .rateLimited
-        default:
-            return false
+    func currentAccount() async -> String? {
+        guard let accounts else { return nil }
+        let id = await accounts.currentAccountID()
+        accountChanged(to: id)
+        return id
+    }
+
+    func observeAccounts() {
+        guard accountsTask == nil, let accounts else { return }
+        let changes = accounts.accountIDChanges()
+        accountsTask = Task { [weak self] in
+            for await id in changes {
+                guard let self else { return }
+                await self.accountChanged(to: id)
+            }
         }
+    }
+
+    /// `kept` when it may be shown to the account the engine reads for now.
+    private func scoped(_ kept: CachedBilling?) -> CachedBilling? {
+        guard accounts != nil else { return kept }
+        guard accountKnown, kept?.accountID == accountID else { return nil }
+        return kept
+    }
+
+    // MARK: - Keeping
+
+    /// Keeps `snapshot`, read for `account`, and tells `snapshots()`; answers the newest there is.
+    func settle(_ snapshot: BillingSnapshot, for account: String?) -> BillingSnapshot {
+        let kept = keep(snapshot, for: account)
+        if kept.isNewest { broadcast.publish(kept.snapshot) }
+        return kept.snapshot
+    }
+
+    struct Kept {
+        let snapshot: BillingSnapshot
+        /// Whether it was kept (and is to be published): not an older one, not another account's.
+        let isNewest: Bool
+    }
+
+    /// Keeps `snapshot` unless the account changed while its request was in flight (it is the answer
+    /// for the one that left) or a newer one of the same account is kept already (`evaluatedAt`).
+    func keep(_ snapshot: BillingSnapshot, for account: String?) -> Kept {
+        if accounts != nil, accountKnown, account != accountID {
+            return Kept(snapshot: snapshot, isNewest: false)
+        }
+        if let existing = scoped(latest ?? cache.load()), existing.accountID == account,
+           existing.snapshot.evaluatedAt > snapshot.evaluatedAt {
+            latest = existing
+            return Kept(snapshot: existing.snapshot, isNewest: false)
+        }
+        let kept = CachedBilling(snapshot: snapshot, savedAt: now(), accountID: account)
+        latest = kept
+        cache.save(kept)
+        return Kept(snapshot: snapshot, isNewest: true)
     }
 }
 

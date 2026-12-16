@@ -53,3 +53,22 @@ extension AuthSession {
         }
     }
 }
+
+extension AuthSession: SessionAccountSource {
+    public func currentAccountID() async -> String? {
+        currentAccount?.id
+    }
+
+    public nonisolated func accountIDChanges() -> AsyncStream<String?> {
+        let events = events()
+        return AsyncStream { continuation in
+            let task = Task {
+                for await event in events {
+                    if case .accountChanged(let account) = event { continuation.yield(account?.id) }
+                }
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+}

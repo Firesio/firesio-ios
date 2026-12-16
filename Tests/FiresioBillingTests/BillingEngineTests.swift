@@ -49,7 +49,8 @@ struct BillingEngineTransactionTests {
         let engine = h.engine()
         await engine.start()
         #expect(h.store.finished == [1, 2])
-        #expect(h.scripted.restores.map { $0.jsonBody?["signedTransactions"] as? [String] } == [["jws.1"], ["jws.2"]])
+        // 2.3: one request for both (the endpoint takes up to 100), no longer one after the other.
+        #expect(h.scripted.restores.map { $0.jsonBody?["signedTransactions"] as? [String] } == [["jws.1", "jws.2"]])
         #expect(await engine.cached()?.snapshot.plan.handle == "pro")
         await engine.stop()
     }

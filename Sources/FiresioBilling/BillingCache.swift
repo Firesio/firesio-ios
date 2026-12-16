@@ -6,10 +6,14 @@ public struct CachedBilling: Sendable, Equatable, Codable {
     public let snapshot: BillingSnapshot
     /// When this device received it (the device's own clock, so a skewed clock does not shorten the grace).
     public let savedAt: Date
+    /// The account it was read for (2.3), so another account is never shown it; `nil` in a snapshot
+    /// kept before 2.3 or by an engine that was not given the session's account.
+    public let accountID: String?
 
-    public init(snapshot: BillingSnapshot, savedAt: Date) {
+    public init(snapshot: BillingSnapshot, savedAt: Date, accountID: String? = nil) {
         self.snapshot = snapshot
         self.savedAt = savedAt
+        self.accountID = accountID
     }
 
     /// Whether it may still be served at `now`: received at most `grace` ago. A clock set back

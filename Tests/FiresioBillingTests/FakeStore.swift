@@ -40,7 +40,16 @@ final class FakeStore: StoreGateway {
             kind: kind,
             purchaseDate: Date(timeIntervalSince1970: 1_700_000_000),
             signedTransaction: "jws.\(id)",
-            finish: { [state] in state.withLock { $0.finished.append(id) } }
+            // As StoreKit: a finished transaction is no longer in `Transaction.unfinished`.
+            finish: { [state] in
+                state.withLock { state in
+                    state.finished.append(id)
+                    state.unfinished.removeAll { verification in
+                        if case .verified(let transaction) = verification { return transaction.id == id }
+                        return false
+                    }
+                }
+            }
         ))
     }
 
