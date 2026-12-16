@@ -20,7 +20,7 @@ public actor FiresioHTTPClient {
     private let osVersion: @Sendable () -> String
     private let logger: Logger
 
-    private var refreshTask: Task<String?, Never>?
+    private var refreshTask: Task<TokenRefreshResult, Never>?
     private var lastRefresh: (rejected: String, fresh: String)?
 
     /// - Parameters:
@@ -59,10 +59,16 @@ public actor FiresioHTTPClient {
         guard first.status == 401, request.requiresAuth, let token else {
             return try finish(request, first)
         }
-        guard let fresh = await freshToken(replacing: token) else {
+        switch await freshToken(replacing: token) {
+        case .refreshed(let fresh):
+            return try finish(request, try await perform(request, token: fresh))
+        case .unavailable:
             return try finish(request, first)
+        case .transient(let error):
+            // The session is not lost, it just could not be refreshed now: the caller sees why
+            // (offline, a server error), not a 401 it would read as a sign-out.
+            throw error
         }
-        return try finish(request, try await perform(request, token: fresh))
     }
 
     /// Sends a request and decodes its JSON answer.
@@ -113,32 +119,38 @@ public actor FiresioHTTPClient {
 
     private func token(for request: FiresioRequest) async throws(FiresioError) -> String? {
         guard request.requiresAuth else { return nil }
-        guard let token = await tokenProvider?.accessToken(), !token.isEmpty else {
-            throw .notAuthenticated
-        }
+        let token = request.createsSession
+            ? await tokenProvider?.accessToken()
+            : await tokenProvider?.accessTokenIfSignedIn()
+        guard let token, !token.isEmpty else { throw .notAuthenticated }
         return token
     }
 
     /// One refresh per rejected token: a request rejected while a refresh runs waits for it, and one
     /// rejected with a token that was already replaced takes the replacement without asking again.
-    private func freshToken(replacing rejected: String) async -> String? {
+    private func freshToken(replacing rejected: String) async -> TokenRefreshResult {
         if let refreshTask {
             return await refreshTask.value
         }
         if let lastRefresh, lastRefresh.rejected == rejected {
-            return lastRefresh.fresh
+            return .refreshed(lastRefresh.fresh)
         }
-        guard let tokenProvider else { return nil }
-        let task = Task { await tokenProvider.refreshAccessToken() }
+        guard let tokenProvider else { return .unavailable }
+        let task = Task { await tokenProvider.refreshToken(replacing: rejected) }
         refreshTask = task
-        let fresh = await task.value.flatMap { $0.isEmpty ? nil : $0 }
+        let result = await task.value
         refreshTask = nil
-        if let fresh {
+        switch result {
+        case .refreshed(let fresh) where !fresh.isEmpty:
             lastRefresh = (rejected, fresh)
-        } else {
+            return result
+        case .transient:
+            logger.notice("Token refresh failed for now; the session is kept")
+            return result
+        case .refreshed, .unavailable:
             logger.notice("Token refresh gave no token; the session is lost")
+            return .unavailable
         }
-        return fresh
     }
 
     private func perform(_ request: FiresioRequest, token: String?) async throws(FiresioError) -> Answer {

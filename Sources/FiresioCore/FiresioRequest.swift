@@ -29,6 +29,10 @@ public struct FiresioRequest: Sendable {
     public var requiresAuth: Bool
     /// Overrides the client's timeout for this request.
     public var timeout: TimeInterval?
+    /// Whether the request may make the person's session when there is none (the default: a call
+    /// the person asked for does). A call that must not (a crash report, removing a push token at
+    /// logout) sets `false`: without a session it fails with `notAuthenticated` and nothing is made.
+    public var createsSession: Bool
 
     /// A request; every part but the path has a default (a GET that needs a session).
     public init(
@@ -40,7 +44,8 @@ public struct FiresioRequest: Sendable {
         headers: [String: String] = [:],
         idempotencyKey: String? = nil,
         requiresAuth: Bool = true,
-        timeout: TimeInterval? = nil
+        timeout: TimeInterval? = nil,
+        createsSession: Bool = true
     ) {
         self.method = method
         self.path = path
@@ -51,6 +56,7 @@ public struct FiresioRequest: Sendable {
         self.idempotencyKey = idempotencyKey
         self.requiresAuth = requiresAuth
         self.timeout = timeout
+        self.createsSession = createsSession
     }
 
     /// A request whose body is `value` encoded as JSON.
@@ -59,7 +65,8 @@ public struct FiresioRequest: Sendable {
         path: String,
         body value: some Encodable,
         idempotencyKey: String? = nil,
-        requiresAuth: Bool = true
+        requiresAuth: Bool = true,
+        createsSession: Bool = true
     ) throws(FiresioError) -> FiresioRequest {
         guard let data = try? FiresioJSON.makeEncoder().encode(value) else { throw .encoding }
         return FiresioRequest(
@@ -68,7 +75,8 @@ public struct FiresioRequest: Sendable {
             body: data,
             contentType: "application/json",
             idempotencyKey: idempotencyKey,
-            requiresAuth: requiresAuth
+            requiresAuth: requiresAuth,
+            createsSession: createsSession
         )
     }
 }

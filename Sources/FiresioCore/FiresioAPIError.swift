@@ -229,4 +229,20 @@ public enum FiresioError: Error, Sendable, Equatable {
         if case .api(let error) = self { return error }
         return nil
     }
+
+    /// Whether the failure may pass by itself and says nothing about the request or the session: no
+    /// answer (offline, timed out), an answer that is not HTTP, a server error or a 429. A refusal
+    /// (401, 403, 4xx) is not transient. A cancelled request is not either: the caller stopped it.
+    public var isTransient: Bool {
+        switch self {
+        case .transport(let code):
+            return code != .cancelled
+        case .invalidResponse:
+            return true
+        case .api(let error):
+            return error.kind == .serverError || error.kind == .unavailable || error.kind == .rateLimited
+        default:
+            return false
+        }
+    }
 }
