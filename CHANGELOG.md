@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased (2.3.0)
+## 2.3.0 (2026-12-16)
+
+The contract samples are pinned to `@firesio/app` 7.0.0 (`Tests/Fixtures/fixtures.lock`): a refresh whose answer was lost is answered again with the same pair (`identity/refresh-replayed`), which the client already handles.
 
 What a review of the session, billing, diagnostics and notification lifecycles found, each with a test that fails without its fix. Only adds to the public API: no closed enum (`AuthError`, `FiresioError`, `StoreFailure`, `AuthEvent`, `FiresioEvent`, `DeviceAttestationError`) gained a case, and a provider or an app written against 2.2 compiles unchanged. Works with a server that answers a repeat of the same refresh token inside its grace with the same pair (`@firesio/app` 6.2) and with one that answers 409.
 

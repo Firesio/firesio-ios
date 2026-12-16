@@ -1,5 +1,5 @@
 {
-  "description": "POST /auth/refresh with a refresh token another call rotated a moment ago (two refreshes at once, or a retry): 409 refresh_conflict, NOT 401. The session is not lost: the call that won holds the new pair.",
+  "description": "POST /auth/refresh with a refresh token that was rotated a moment ago and whose new pair was ALREADY refreshed itself (so it cannot be given again): 409 refresh_conflict, NOT 401. The session is not lost: the phone reads the session it stored (the newest pair) and goes on.",
   "response": {
     "status": 409,
     "headers": {

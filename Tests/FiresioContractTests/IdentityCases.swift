@@ -3,8 +3,9 @@ import FiresioCore
 import FiresioTestSupport
 import Foundation
 import Testing
+import os
 
-/// `identity/`: `AuthSession` against every answer of `/api/v1/auth/*`, `/me` and `/account`.
+/// `identity/`:`AuthSession` against every answer of `/api/v1/auth/*`, `/me` and `/account`.
 let identityCases: [String: ContractCase] = [
     "identity/challenge": ContractCase(.sends) { fixture in
         // The challenge is read and App Attest signs the SHA-256 of its UTF-8 bytes.
@@ -74,6 +75,26 @@ let identityCases: [String: ContractCase] = [
         #expect(store.session == fresh)
         #expect(router.requests.first?.jsonBody?["refreshToken"] as? String == "sample_r_before")
         return router.requests
+    },
+    "identity/refresh-replayed": ContractCase { fixture in
+        // The answer of the first refresh never arrived: the same token is sent again at once and the
+        // server gives the pair again (200). The session is the replayed pair, once, and not lost.
+        let attempts = OSAllocatedUnfairLock(initialState: 0)
+        let server = FakeServer { _ in
+            let attempt = attempts.withLock { count in
+                count += 1
+                return count
+            }
+            return attempt == 1 ? .failing(.networkConnectionLost) : fixture.answer
+        }
+        let store = InMemorySessionStore(storedSession())
+        let auth = contractAuth(server, store: store)
+        let fresh = try await auth.refresh()
+        expectSession(fresh, fixture)
+        #expect(store.session == fresh)
+        #expect(server.requests.compactMap { $0.jsonBody?["refreshToken"] as? String } == ["sample_r_before", "sample_r_before"])
+        #expect(await auth.isSessionLost == false)
+        return server.requests
     },
     "identity/refresh-unknown": ContractCase(.sends) { fixture in
         // A 401 on refresh, and only that, is a lost session: told once, nothing new made.

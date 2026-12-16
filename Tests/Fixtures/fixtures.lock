@@ -1,9 +1,9 @@
 {
   "package": "@firesio/app",
-  "version": "6.1.0",
+  "version": "7.0.0",
   "source": "installed package",
   "files": {
-    "README.md": "fe6327daac0e9f03fb40179e82a45a0bbd94b70dd02852e88498abb222b0447f",
+    "README.md": "d76c6fa8dd1af19f42cf643ee4344b058cd532ebd220afbd087c9927ac36f79f",
     "billing/account-blocked.json": "1c375069acaa8c09b0e6226949bef67239d898c3700e4edca73de0e13cc04ebd",
     "billing/get-free.json": "2d5406edf0eb35d54f91fde293e521257a99b394ae3cddcd8f0ca6e65a201874",
     "billing/get-grant.json": "a4d1cec3cfe6a1c7032e3cc6b8c8a8ba736ab46405bdd37b64a86af623dab452",
@@ -54,7 +54,8 @@
     "identity/logout.json": "15975a43ce01fff90610da1b7f0ec4ea13f71d83df80adbb389519ca6fea7f71",
     "identity/me-blocked.json": "c58ef79cc18b4d6e39010587cfdb5ff5e3d73d33878bfd6b07a6419e6d2c92df",
     "identity/me.json": "1965a7cff34d0b383321916332bc8b9b35700f9953898970e9f7d978a73f0ea0",
-    "identity/refresh-conflict.json": "b795bbc3c163ca6ca51b60196e576e6095b83f4f34367a1cbbb6dc3651aa520f",
+    "identity/refresh-conflict.json": "2f68bcb3049fb17d84a2ccbce5662753c2ed05e0b8444d4f917d0b591876ca36",
+    "identity/refresh-replayed.json": "2fe90356a3b5b205e6f690c1681c9237329f4f35c15957bc72fc7ad256a20ae7",
     "identity/refresh-rotated.json": "1216fb82d1e12cc22dfbccc577b6fb29b5f2b34135b2d2dba7c102f5dbd970d3",
     "identity/refresh-unknown.json": "7e9940e4fd1583a3b217b8456e142e70189bc58fdfb8604f95de8244620ee551",
     "news/dismiss-not-found.json": "93e094510e9403f184cc0a9ed497c1bf61b641d62f1f0009e9298047fae18cea",
