@@ -1,3 +1,4 @@
+import FiresioCore
 import Foundation
 import Observation
 #if canImport(UserNotifications)
@@ -109,17 +110,20 @@ public final class NotificationPermissionManager {
         #endif
     }
 
+    // The application object comes from `FiresioApplication`, never `UIApplication.shared`: that
+    // does not compile into an app extension that links this library. In an extension there is no
+    // application object, and both of these do nothing.
     private static func defaultOpenSettings() {
         #if canImport(UIKit)
         if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
-            UIApplication.shared.open(url)
+            FiresioApplication.shared?.open(url)
         }
         #endif
     }
 
     private static func registerForRemoteNotificationsIfPossible() {
         #if canImport(UIKit)
-        UIApplication.shared.registerForRemoteNotifications()
+        FiresioApplication.shared?.registerForRemoteNotifications()
         #endif
     }
 }

@@ -20,7 +20,14 @@ public enum APNsEnvironment: String, Sendable, Codable {
 /// Registers this device's APNs token with the app's server (`PUT` and `DELETE /api/v1/push/token`).
 ///
 /// Call `register(deviceToken:)` from `application(_:didRegisterForRemoteNotificationsWithDeviceToken:)`
-/// after each launch (tokens change), and `unregister()` at logout.
+/// after each launch (tokens change).
+///
+/// **Removing the token belongs BEFORE logout.** The server only deletes a token its caller owns:
+/// after `AuthSession.logout()` there is no session, so there is nothing to delete with (and a call
+/// that made a new anonymous account to ask would delete nothing of the old one's). Register the
+/// removal once with `removeTokenAtLogout(of:)` and it runs inside `logout()`, with the session
+/// that owns the token; `unregister()` never makes a session, so called after logout it fails with
+/// `FiresioError.notAuthenticated` and the token stays registered to the account that left.
 public actor PushTokenRegistrar {
     /// Whether the server sends push to this app, from its last answer (`false` when the app turned
     /// push off or has no APNs key); `nil` before the first answer.
@@ -55,15 +62,25 @@ public actor PushTokenRegistrar {
         return answer.enabled
     }
 
-    /// Forgets the token last registered, if any (for example at logout).
+    /// Forgets the token last registered, if any. Needs the session that registered it: call it
+    /// before logout, or register it once with `removeTokenAtLogout(of:)`.
     public func unregister() async throws(FiresioError) {
         guard let registeredToken else { return }
         try await unregister(token: registeredToken)
     }
 
-    /// Asks the server to stop pushing to a token (hex).
+    /// Removes the token when `session` logs out, while that session still works (`AuthSession`):
+    /// call once at launch. Best effort: a token the server could not be asked to remove (offline)
+    /// is left to the server, which drops a token Apple reports as gone.
+    public func removeTokenAtLogout(of session: some LogoutHooks) async {
+        await session.beforeLogout { [self] in
+            try? await self.unregister()
+        }
+    }
+
+    /// Asks the server to stop pushing to a token (hex). Never makes a session to ask.
     public func unregister(token: String) async throws(FiresioError) {
-        let request = try FiresioRequest.json(.delete, path: path, body: UnregisterBody(token: token))
+        let request = try FiresioRequest.json(.delete, path: path, body: UnregisterBody(token: token), createsSession: false)
         let response = try await http.send(request)
         // The contract answers 204; an answer that carries `{ enabled }` is read too.
         let answer = response.data.isEmpty ? nil : try? response.decode(EnabledAnswer.self)

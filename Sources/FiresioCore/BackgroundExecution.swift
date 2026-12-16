@@ -8,15 +8,28 @@ import UIKit
 /// `UIApplication.shared` is marked unavailable in app extensions, so a package that names it does
 /// not compile into an extension target (a share extension, a widget, a notification service).
 /// This asks the runtime for it instead: the app's object in the app, `nil` in an extension, where
-/// there is none. Every use of it in the kit goes through here.
+/// an application object is not for a library to use. Every use of it in the kit goes through here.
 public enum FiresioApplication {
     #if canImport(UIKit) && !os(watchOS)
     /// The application object; `nil` in an app extension.
     @MainActor
     public static var shared: UIApplication? {
-        UIApplication.value(forKeyPath: "sharedApplication") as? UIApplication
+        guard !isAppExtension else { return nil }
+        return sharedInstance(of: UIApplication.self) as? UIApplication
     }
     #endif
+
+    /// Whether this process is an app extension (its bundle is an `.appex`).
+    public static var isAppExtension: Bool {
+        Bundle.main.bundleURL.pathExtension == "appex"
+    }
+
+    /// The object a class hands out as `sharedApplication`, or `nil` when it has no such class
+    /// property (key-value coding would raise an exception for an unknown key, so it is asked first).
+    static func sharedInstance(of type: NSObject.Type, property: String = "sharedApplication") -> NSObject? {
+        guard type.responds(to: NSSelectorFromString(property)) else { return nil }
+        return type.value(forKeyPath: property) as? NSObject
+    }
 }
 
 /// Keeps the process running while an operation that must not be cut in two runs: a refresh whose

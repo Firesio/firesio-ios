@@ -12,6 +12,13 @@ public final class NotificationPreferencesStore {
     public private(set) var isLoaded = false
     public private(set) var updatingKeys: Set<String> = []
     public var errorMessage: String?
+    /// What each switch still on its way to the server was set to (`topic:channel`).
+    private var wanted: [Switch: Bool] = [:]
+
+    private struct Switch: Hashable {
+        let topic: String
+        let channel: String
+    }
 
     public init(client: NotificationPreferencesClient) {
         self.client = client
@@ -51,25 +58,40 @@ public final class NotificationPreferencesStore {
         topic(id: topicId)?.mandatory ?? false
     }
 
+    /// Switches a topic's channel on or off at once and tells the server. When the server refuses, only
+    /// THIS switch goes back (and only if nothing newer touched it): another switch toggled meanwhile,
+    /// in flight or answered, keeps what its person chose.
     public func setEnabled(_ enabled: Bool, topicId: String, channel: String = "push") async {
         guard !isMandatory(topicId: topicId) else { return }
         let key = "\(topicId):\(channel)"
-        let previous = topics
+        let spot = Switch(topic: topicId, channel: channel)
+        let previous = topic(id: topicId)?.values[channel]
         errorMessage = nil
 
-        if let idx = topics.firstIndex(where: { $0.id == topicId }) {
-            topics[idx].values[channel] = enabled
-        }
+        setValue(enabled, topicId: topicId, channel: channel)
+        wanted[spot] = enabled
         updatingKeys.insert(key)
-        defer { updatingKeys.remove(key) }
+        defer {
+            updatingKeys.remove(key)
+            if wanted[spot] == enabled { wanted[spot] = nil }
+        }
 
         switch await client.update([PreferenceUpdateItem(topic: topicId, channel: channel, enabled: enabled)]) {
         case .success(let response):
             topics = response.topics
+            // The answer knows nothing of a toggle that is still on its way: it keeps showing its choice.
+            for (other, value) in wanted where other != spot {
+                setValue(value, topicId: other.topic, channel: other.channel)
+            }
             isLoaded = true
         case .failure:
-            topics = previous
+            if wanted[spot] == enabled { setValue(previous, topicId: topicId, channel: channel) }
             errorMessage = NotificationStrings.text("preferences.save_failed")
         }
+    }
+
+    private func setValue(_ value: Bool?, topicId: String, channel: String) {
+        guard let index = topics.firstIndex(where: { $0.id == topicId }) else { return }
+        topics[index].values[channel] = value
     }
 }
