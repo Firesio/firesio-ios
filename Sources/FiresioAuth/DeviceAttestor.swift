@@ -27,12 +27,33 @@ public protocol DeviceAttestor: Sendable {
     func attestKey(_ keyId: String, clientDataHash: Data) async throws(DeviceAttestationError) -> Data
 }
 
+/// Runs `operation`; when it fails with an error `isTransient` says may pass, tries again after each
+/// of `delays` (the last failure is thrown when they run out, and any other failure at once).
+func retryingTransient<T: Sendable>(
+    delays: [Duration],
+    isTransient: (any Error) -> Bool,
+    _ operation: () async throws -> T
+) async throws -> T {
+    for delay in delays {
+        do {
+            return try await operation()
+        } catch where isTransient(error) {
+            try await Task.sleep(for: delay)
+        }
+    }
+    return try await operation()
+}
+
 #if canImport(DeviceCheck)
 /// The real App Attest (`DCAppAttestService.shared`).
 ///
 /// A key can be attested once and the server makes one account per key, so `AuthSession` asks for
-/// a new key at every bootstrap and never keeps one.
+/// a new key at every bootstrap and never keeps one. Apple's service sometimes answers
+/// `DCError.serverUnavailable`: that is asked again here (at once, then after a second, then after
+/// four), with the SAME key, instead of failing the bootstrap and leaving a generated key unused.
 public struct AppAttestDeviceAttestor: DeviceAttestor {
+    private static let delays: [Duration] = [.milliseconds(300), .seconds(1), .seconds(4)]
+
     public init() {}
 
     public var isSupported: Bool {
@@ -46,7 +67,9 @@ public struct AppAttestDeviceAttestor: DeviceAttestor {
     public func generateKey() async throws(DeviceAttestationError) -> String {
         guard isSupported else { throw .unsupported }
         do {
-            return try await DCAppAttestService.shared.generateKey()
+            return try await retryingTransient(delays: Self.delays, isTransient: Self.isServerUnavailable) {
+                try await DCAppAttestService.shared.generateKey()
+            }
         } catch {
             throw Self.mapped(error)
         }
@@ -55,10 +78,16 @@ public struct AppAttestDeviceAttestor: DeviceAttestor {
     public func attestKey(_ keyId: String, clientDataHash: Data) async throws(DeviceAttestationError) -> Data {
         guard isSupported else { throw .unsupported }
         do {
-            return try await DCAppAttestService.shared.attestKey(keyId, clientDataHash: clientDataHash)
+            return try await retryingTransient(delays: Self.delays, isTransient: Self.isServerUnavailable) {
+                try await DCAppAttestService.shared.attestKey(keyId, clientDataHash: clientDataHash)
+            }
         } catch {
             throw Self.mapped(error)
         }
+    }
+
+    private static func isServerUnavailable(_ error: any Error) -> Bool {
+        (error as? DCError)?.code == .serverUnavailable
     }
 
     private static func mapped(_ error: any Error) -> DeviceAttestationError {
