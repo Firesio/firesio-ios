@@ -273,6 +273,36 @@ struct BillingRetryTests {
     }
 }
 
+/// A provider whose session is fine but whose refresh cannot be made now (offline).
+private struct OfflineRefresh: TokenProvider {
+    func accessToken() async -> String? { "tok" }
+    func refreshAccessToken() async -> String? { nil }
+    func refreshToken(replacing rejected: String) async -> TokenRefreshResult { .transient(.transport(.notConnectedToInternet)) }
+}
+
+@Suite("BillingEngine: a refresh that cannot be made is not a refusal")
+struct BillingTransientRefreshTests {
+    @Test("a 401 whose refresh could not be made now still serves the kept snapshot, not a refusal")
+    func cacheCoversATransientRefresh() async {
+        let h = LifecycleHarness()
+        _ = await h.engine().load()
+        h.lifecycle.set { $0.read = .json(401, #"{"code":"unauthorized","requestId":"r"}"#) }
+        let offline = BillingEngine(http: h.lifecycle.server.client(tokens: OfflineRefresh()), store: h.store, cache: h.cache, now: h.clock.read)
+        let reading = await offline.load()
+        #expect(reading.snapshot?.plan.handle == "pro")
+        if case .cached = reading {} else { Issue.record("expected the cache, got \(reading)") }
+    }
+
+    @Test("a 401 whose session is lost is a refusal: the cache does not cover it")
+    func lostSessionIsARefusal() async {
+        let h = LifecycleHarness()
+        _ = await h.engine().load()
+        h.lifecycle.set { $0.read = .json(401, #"{"code":"unauthorized","requestId":"r"}"#) }
+        let lost = BillingEngine(http: h.lifecycle.server.client(tokens: FakeTokens(current: "tok", next: nil)), store: h.store, cache: h.cache, now: h.clock.read)
+        #expect(await lost.load().snapshot == nil)
+    }
+}
+
 @Suite("BillingEngine: the newest snapshot, and one account's plan is not another's")
 struct BillingScopeTests {
     @Test("a read sent before a restore and answered after it does not show the free plan again")
