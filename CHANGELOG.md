@@ -1,5 +1,43 @@
 # Changelog
 
+## Unreleased (2.3.0)
+
+What a review of the session, billing, diagnostics and notification lifecycles found, each with a test that fails without its fix. Only adds to the public API: no closed enum (`AuthError`, `FiresioError`, `StoreFailure`, `AuthEvent`, `FiresioEvent`, `DeviceAttestationError`) gained a case, and a provider or an app written against 2.2 compiles unchanged. Works with a server that answers a repeat of the same refresh token inside its grace with the same pair (`@firesio/app` 6.2) and with one that answers 409.
+
+### Fixed
+
+- **A second process that shares the Keychain item (a share extension, a widget) lost the account.** It rotated the refresh token and stored the new pair; the app kept the old pair in memory and sent it a minute later, which the server reads as theft and answers by revoking the family. The store is now compared with memory at every refresh, `accessToken()` and 401, and the same account's newer pair is adopted (no call when its access token is good, nothing written back, an older pair never replaces a newer one). The refresh is told which token was refused, so a request that lost a race does not rotate again.
+- A refresh and the store write that follows run inside a background task, and an answer that may have been lost on the way (dropped connection, timeout) is asked again at once with the same token.
+- A 401 on refresh no longer marks lost a session that replaced the one the refresh was sent for; a refresh token past its `refreshExpiresAt` is not sent.
+- `deleteAccount` refreshed an expiring token inside the "401 means already deleted" rule, so a refused refresh wiped a session whose account still existed (and App Review's 5.1.1(v) wants the account deleted). It refreshes first, outside that rule: `.sessionLost` is thrown and the session stays until the person signs in again. A 401 to the DELETE itself still counts as done.
+- `signInWithApple(.auto)` on a session that is gone failed the first tap with `.sessionLost`; it now goes the way a device with no session does (also when the bearer itself is refused). A refresh that merely fails for now still throws.
+- `FiresioHTTPClient` threw the request's 401 when a refresh could not be made now (offline, 5xx, a conflict), which callers read as a sign-out and `BillingEngine.load()` did not cover with its cache. It throws the refresh's own failure.
+- `DiagnosticsReporter` removed "the first entry" after an await: `clear()` during a send trapped, and a full queue could drop a different unsent report. It removes by key. A crash report no longer makes an anonymous account (`FiresioRequest.createsSession`), as its README already said.
+- `BillingEngine`: a read sent before a restore and answered after it showed the free plan after a purchase (the newest `evaluatedAt` now wins); the offline snapshot is scoped to the account it was read for (`accounts:`); `start()` sends the unfinished transactions in one request, not one after the other; a transaction the server did not take is asked for again in the same session; a consumable with no handler that the server did not apply is not finished.
+- `PushTokenRegistrar.unregister()` after `logout()` made a new anonymous account and deleted nothing. It never makes a session, and `removeTokenAtLogout(of:)` removes the token inside `logout()`.
+- `NotificationPreferencesStore.setEnabled` rolled the whole list back to a snapshot, undoing every toggle made since.
+- `UIApplication.shared` in `FiresioAuth` and `FiresioNotifications` did not compile into an app extension target. Every library now compiles for `arm64-apple-ios17.0` with `-application-extension`.
+- `KeychainSessionStore.write` failed with `errSecDuplicateItem` when two processes saved a first session at once; a stored session that cannot be read is logged as a fault and exposed (`AuthSession.droppedUnreadableSession`); a failed bootstrap that a call started is not repeated on every call (5 s doubling to 5 minutes); App Attest's `serverUnavailable` is asked again with the same key.
+- `FiresioConfiguration.fromBundle` refuses an `http` base URL outside Debug; a `Retry-After` that is an HTTP date is read; `SupportClient` and `SupportDeepLink` accept only ids of letters, digits, `-` and `_`.
+
+### Added
+
+- `FiresioCore`: `TokenProvider.refreshToken(replacing:)` (`TokenRefreshResult`) and `accessTokenIfSignedIn()` (both with defaults), `FiresioRequest.createsSession`, `FiresioError.isTransient`, `BackgroundExecution` (`SystemBackgroundExecution`, `ImmediateBackgroundExecution`), `FiresioApplication`, `LogoutHooks`, `SessionAccountSource`.
+- `FiresioAuth`: `AuthSession.beforeLogout(_:)`; `Options.backgroundExecution`, `logoutHookTimeout`, `appleCredentials`, `bootstrapRetryBase`, `bootstrapRetryMax`; `AuthSession.droppedUnreadableSession`; the Apple ID's standing (`AppleIDCredential.userID`, `FiresioSession.appleUserID`, `AppleCredentialState`, `AppleCredentialSource`, `checkAppleCredential()`, `appleCredentialStates()`, `appleCredentialState`, `AuthStatus.appleCredentialState`); `AppleAuthorizationSheet(anchor:)`; `FiresioSession.refreshExpired(at:)`. `AuthSession` is a `LogoutHooks` and a `SessionAccountSource`.
+- `FiresioBilling`: `BillingEngine(accounts:retryDelay:)`, `start(awaitingUnfinished:)`, `waitForUnfinished()`, `retryUnfinished()`, `process(_:)` for several transactions, `accountChanged(to:)`, `CachedBilling.accountID`.
+- `FiresioNotifications`: `PushTokenRegistrar.removeTokenAtLogout(of:)`. `FiresioSupport`: `SupportIdentifier`.
+
+### Changed
+
+- `BillingEngine.start()` sends the unfinished transactions in one request (up to 100) instead of one per transaction. A consumable without a handler is finished only when the server applied it (`restored` above 0). `unfinishedAtStart` in the tests pinned the old one-per-transaction requests and was changed to pin the batch.
+- A session that was lost and is replaced now publishes `accountChanged` too, so `AuthStatus` reads it anew.
+- `AuthSession.deleteAccount` throws `.sessionLost` (and keeps the session) when an expiring token cannot be refreshed, where it used to forget the session.
+
+### Notes
+
+- Not changed, because it would break an exhaustive `switch` in an app (next major): `DeviceAttestationError` has no case for "Apple's service is unavailable, try later" (retried inside `AppAttestDeviceAttestor` instead); `AuthEvent` has no case for an Apple ID revoked (its own stream); `BillingEngine.start()` still awaits the unfinished transactions by default (`awaitingUnfinished: true`); `AuthError`/`FiresioError` cannot say that a refresh failed for a reason that passes (the client throws the refresh's own error).
+- Not verified here: a real app-extension target, the Keychain (a fake `SecItem` seam stands in), StoreKit, Apple's credential-state service, `FiresioApplication.shared`'s lookup on a device (its mechanism is tested on a stand-in class).
+
 ## 2.2.0 (2026-12-16)
 
 What DetailDock's move onto the shared packages found missing (with `@firesio/app` 6.1, ticket 65 section 3 item 9 of the platform repo). Only adds: nothing an app wrote stops compiling, and a server before 6.1 ignores the new field.
