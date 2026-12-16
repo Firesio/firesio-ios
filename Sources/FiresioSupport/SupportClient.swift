@@ -127,6 +127,7 @@ public final class FiresioSupportClient: Sendable {
     }
 
     public func thread(_ ticketId: String) async -> Result<SupportThread, SupportFailure> {
+        guard SupportIdentifier.isValid(ticketId) else { return .failure(.rejected) }
         switch await send("tickets/\(ticketId)", method: .get) {
         case .success(let data):
             guard let thread = try? JSONDecoder().decode(SupportThread.self, from: data) else { return .failure(.rejected) }
@@ -137,6 +138,7 @@ public final class FiresioSupportClient: Sendable {
     }
 
     public func reply(to ticketId: String, body text: String, uploadIDs: [String] = [], submissionKey: String = UUID().uuidString.lowercased()) async -> Result<String, SupportFailure> {
+        guard SupportIdentifier.isValid(ticketId) else { return .failure(.rejected) }
         var payload: [String: Any] = [
             "body": text.trimmingCharacters(in: .whitespacesAndNewlines),
             "submissionKey": submissionKey,
@@ -155,6 +157,7 @@ public final class FiresioSupportClient: Sendable {
 
     public func uploadImage(_ rawData: Data, ticketId: String? = nil) async -> Result<String, SupportFailure> {
         guard let prepared = SupportImageNormalizer.prepare(rawData) else { return .failure(.rejected) }
+        if let ticketId, !ticketId.isEmpty, !SupportIdentifier.isValid(ticketId) { return .failure(.rejected) }
         var query: [URLQueryItem] = []
         if let ticketId, !ticketId.isEmpty { query.append(URLQueryItem(name: "ticket", value: ticketId)) }
         struct StagedResponse: Decodable { let id: String }
@@ -179,6 +182,7 @@ public final class FiresioSupportClient: Sendable {
 
     /// Downloads a ticket attachment via session auth (never expires while reading) and caches it in memory.
     public func attachmentData(ticketId: String, attachmentId: String) async -> Data? {
+        guard SupportIdentifier.isValid(ticketId), SupportIdentifier.isValid(attachmentId) else { return nil }
         let key = "\(ticketId):\(attachmentId)"
         if let cached = imageCache.get(key) { return cached }
         guard case .success(let data) = await send("tickets/\(ticketId)/files/\(attachmentId)", method: .get) else { return nil }

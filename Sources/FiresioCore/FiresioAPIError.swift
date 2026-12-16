@@ -132,7 +132,8 @@ public struct FiresioAPIError: Error, Sendable, Equatable {
     public var feature: String? { details?["feature"]?.stringValue }
 
     /// Reads an error answer. A body that is not an envelope keeps the status and gets its standard code.
-    public static func decode(status: Int, body: Data, headers: [String: String]) -> FiresioAPIError {
+    /// `retry-after` is read as seconds or as an HTTP date (`Wed, 21 Oct 2026 07:28:00 GMT`, counted from `now`).
+    public static func decode(status: Int, body: Data, headers: [String: String], now: Date = Date()) -> FiresioAPIError {
         let envelope = try? JSONDecoder().decode(Envelope.self, from: body)
         let headerRequestId = headers.first { $0.key.lowercased() == "x-request-id" }?.value
         let retryHeader = headers.first { $0.key.lowercased() == "retry-after" }?.value
@@ -143,8 +144,24 @@ public struct FiresioAPIError: Error, Sendable, Equatable {
             message: envelope?.message,
             requestId: envelope?.requestId ?? headerRequestId,
             details: envelope?.details,
-            retryAfter: retryHeader.flatMap { TimeInterval($0.trimmingCharacters(in: .whitespaces)) }
+            retryAfter: retryHeader.flatMap { retryAfterSeconds($0, now: now) }
         )
+    }
+
+    /// A `Retry-After` value (RFC 9110 section 10.2.3): a number of seconds, or an HTTP date as
+    /// seconds from `now` (a date in the past is 0). `nil` for anything else.
+    static func retryAfterSeconds(_ value: String, now: Date) -> TimeInterval? {
+        let text = value.trimmingCharacters(in: .whitespaces)
+        if let seconds = TimeInterval(text) { return seconds >= 0 ? seconds : nil }
+        let formats = ["EEE, dd MMM yyyy HH:mm:ss zzz", "EEEE, dd-MMM-yy HH:mm:ss zzz", "EEE MMM d HH:mm:ss yyyy"]
+        for format in formats {
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.timeZone = TimeZone(identifier: "GMT")
+            formatter.dateFormat = format
+            if let date = formatter.date(from: text) { return max(0, date.timeIntervalSince(now)) }
+        }
+        return nil
     }
 
     /// The standard code the contract gives a status, used when the body carries none.

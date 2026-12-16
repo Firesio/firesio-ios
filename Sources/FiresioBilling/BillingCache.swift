@@ -17,7 +17,10 @@ public struct CachedBilling: Sendable, Equatable, Codable {
     }
 
     /// Whether it may still be served at `now`: received at most `grace` ago. A clock set back
-    /// before `savedAt` does not extend it.
+    /// before `savedAt` does not extend it, but one set back to a time between `savedAt` and
+    /// `savedAt + grace` does: the grace follows the device's wall clock, and is an offline
+    /// convenience, not a security control (the server decides what an account may do; an offline
+    /// snapshot only decides what to show). There is no monotonic clock to use across a restart.
     public func isWithinGrace(_ grace: TimeInterval, now: Date) -> Bool {
         let age = now.timeIntervalSince(savedAt)
         return age >= 0 && age <= grace

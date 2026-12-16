@@ -3,6 +3,22 @@ import FiresioNotifications
 import Foundation
 import SwiftUI
 
+/// What a ticket or attachment id may be made of: letters, digits, `-` and `_`, 1 to 100 of them
+/// (the server's are UUIDs). Anything else is not an id: an id is put in a request path, and a
+/// deep link is a URL any app on the phone can open, so `..`, `/`, `?` or `%2F` never reach a path.
+public enum SupportIdentifier {
+    /// The longest id.
+    public static let maxLength = 100
+
+    /// Whether `id` is made only of the characters an id has.
+    public static func isValid(_ id: String) -> Bool {
+        guard !id.isEmpty, id.utf8.count <= maxLength else { return false }
+        return id.utf8.allSatisfy { byte in
+            (byte >= 0x30 && byte <= 0x39) || (byte >= 0x41 && byte <= 0x5A) || (byte >= 0x61 && byte <= 0x7A) || byte == 0x2D || byte == 0x5F
+        }
+    }
+}
+
 /// Categories supported by `@firesio/app/server/support` (`POST /api/v1/support/tickets`).
 public enum SupportCategory: String, CaseIterable, Identifiable, Codable, Sendable {
     case bug

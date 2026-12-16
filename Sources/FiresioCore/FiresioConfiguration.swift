@@ -4,7 +4,7 @@ import Foundation
 public struct FiresioConfiguration: Sendable, Equatable {
     /// Why `fromBundle` could not build a configuration.
     public enum Failure: Error, Sendable, Equatable {
-        /// The Info.plist key is missing, empty or not an absolute http(s) URL.
+        /// The Info.plist key is missing, empty or not an absolute https URL (http is accepted in Debug only).
         case missingBaseURL(infoPlistKey: String)
     }
 
@@ -33,7 +33,9 @@ public struct FiresioConfiguration: Sendable, Equatable {
     ///
     /// The base URL comes from the Info.plist key the app names. In a Debug build, the environment
     /// variable the app names (set in the Xcode scheme) wins when it holds a URL; otherwise a Debug
-    /// build on the simulator uses `simulatorDefaultBaseURL`.
+    /// build on the simulator uses `simulatorDefaultBaseURL`. Outside Debug the URL must be https: the
+    /// bearer token and the refresh token travel in these requests, so an `http://` value (a debug
+    /// server left in the plist) is refused with `missingBaseURL` instead of being sent in clear.
     /// - Parameters:
     ///   - bundle: the app's bundle (`.main`).
     ///   - baseURLKey: the Info.plist key holding the production base URL, for example `FiresioAPIBaseURL`.
@@ -66,19 +68,19 @@ public struct FiresioConfiguration: Sendable, Equatable {
 
     /// The rule of `fromBundle`, apart from the process so it can be tested.
     static func resolveBaseURL(infoValue: String?, environmentValue: String?, isDebug: Bool, isSimulator: Bool) -> URL? {
-        if isDebug, let override = environmentValue.flatMap(absoluteURL) {
+        if isDebug, let override = environmentValue.flatMap({ absoluteURL($0) }) {
             return override
         }
         if isDebug, isSimulator {
             return simulatorDefaultBaseURL
         }
-        return infoValue.flatMap(absoluteURL)
+        return infoValue.flatMap { absoluteURL($0, allowsHTTP: isDebug) }
     }
 
-    private static func absoluteURL(_ raw: String) -> URL? {
+    private static func absoluteURL(_ raw: String, allowsHTTP: Bool = true) -> URL? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let url = URL(string: trimmed), let scheme = url.scheme?.lowercased(),
-              scheme == "https" || scheme == "http", url.host != nil else { return nil }
+              scheme == "https" || (allowsHTTP && scheme == "http"), url.host != nil else { return nil }
         return url
     }
 

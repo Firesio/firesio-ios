@@ -22,6 +22,17 @@ struct FiresioSupportTests {
         #expect(SupportDeepLink.ticketId(fromUserInfo: ["aps": ["alert": "hi"]]) == nil)
     }
 
+    @Test("a deep link is a URL any app can open: only an id's own characters get through")
+    func deepLinkIdsAreValidated() {
+        #expect(SupportDeepLink.ticketId(from: "dropnook://support/..%2F..%2Fx") == nil)
+        #expect(SupportDeepLink.ticketId(from: "dropnook://support/a%2Fb") == nil)
+        #expect(SupportDeepLink.ticketId(from: "dropnook://support/a%3Fb%3D1") == nil)
+        #expect(SupportDeepLink.ticketId(from: "dropnook://support/%20") == nil)
+        #expect(SupportDeepLink.ticketId(from: "dropnook://support/\(String(repeating: "a", count: 101))") == nil)
+        #expect(SupportDeepLink.ticketId(from: "dropnook://support/t%2D1") == "t-1")
+        #expect(SupportDeepLink.ticketId(fromUserInfo: ["url": "dropnook://support/a%2Fb"]) == nil)
+    }
+
     @Test("computes unread reply status accurately from lastAuthor and merchantLastReadAt")
     func unreadStatus() {
         let unread = SupportTicketSummary(id: "1", subject: "Bug", lastAuthor: "staff", closedAt: nil, lastMessageAt: 2000, merchantLastReadAt: 1000, messageCount: 2)

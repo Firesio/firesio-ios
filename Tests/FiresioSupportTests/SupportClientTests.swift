@@ -96,4 +96,26 @@ struct SupportClientTests {
         #expect(theme.notificationTheme.onAccent == .black)
         #expect(!theme.teamName.isEmpty)
     }
+
+    @Test("an id that is not made of what ids are made of never reaches a request path")
+    func idsAreValidated() async throws {
+        let server = FakeServer { _ in .json(200, "{}") }
+        let support = client(server)
+        for bad in ["../x", "a/b", "a?b=1", "a%2Fb", "", "t 1", String(repeating: "a", count: 101)] {
+            #expect(await support.thread(bad) == .failure(.rejected))
+            #expect(await support.reply(to: bad, body: "hi").failureValue == .rejected)
+            #expect(await support.attachmentData(ticketId: bad, attachmentId: "u1") == nil)
+            #expect(await support.attachmentData(ticketId: "t-1", attachmentId: bad) == nil)
+        }
+        #expect(server.requests.isEmpty)
+        #expect(SupportIdentifier.isValid("3f1b6c1e-8a52-4d0e-9a3c-5b1f2a7d9e40"))
+        #expect(SupportIdentifier.isValid("ticket_42"))
+    }
+}
+
+private extension Result {
+    var failureValue: Failure? {
+        if case .failure(let error) = self { return error }
+        return nil
+    }
 }

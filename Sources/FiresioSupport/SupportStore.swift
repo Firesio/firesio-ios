@@ -19,7 +19,9 @@ public enum SupportDeepLink: Sendable {
         guard url.host?.lowercased() == "support" else { return nil }
         let segments = url.pathComponents.filter { $0 != "/" && !$0.isEmpty }
         guard let raw = segments.first, !raw.isEmpty else { return nil }
-        return raw.removingPercentEncoding ?? raw
+        let id = raw.removingPercentEncoding ?? raw
+        // A deep link is a URL any app can open: only what an id is made of gets through.
+        return SupportIdentifier.isValid(id) ? id : nil
     }
 
     public static func ticketId(from urlString: String) -> String? {
