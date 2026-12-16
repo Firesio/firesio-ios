@@ -43,6 +43,12 @@ public enum DiagnosticsFlushResult: Sendable, Equatable {
 /// disk, so a report the server took but whose answer was lost is counted once when sent again.
 /// A report the server refuses as it is (400, 413, 409 `idempotency_key_reused`) is dropped: it
 /// would be refused again.
+///
+/// A report never makes an account: a send asks the provider for the token of the session there is
+/// (`FiresioRequest.createsSession` is false), so with `AuthSession` and no session yet, nothing is
+/// sent, nothing is lost, and no App Attest runs because of a crash. `enqueue`, `clear` and a full
+/// queue may run while a send is in flight: the report that was sent is removed by its key, never
+/// by its place, so a different unsent report is never the one removed.
 public actor DiagnosticsReporter {
     /// The queue in Application Support, kept out of backups.
     public static var defaultFileURL: URL {
@@ -137,14 +143,20 @@ public actor DiagnosticsReporter {
         flushing = true
         defer { flushing = false }
         while let entry = stored.entries.first {
-            switch await send(entry) {
+            let outcome = await send(entry)
+            // The queue may have changed while the request was in flight (`clear()`, a full queue that
+            // evicted this very report): what is true of this report is applied only if it is still there.
+            let stillQueued = stored.entries.contains { $0.key == entry.key }
+            switch outcome {
             case .sent, .refused:
-                stored.entries.removeFirst()
+                stored.entries.removeAll { $0.key == entry.key }
                 stored.failures = 0
                 stored.notBefore = nil
                 persist()
             case .noSession:
                 return .waitingForSession
+            case .later where !stillQueued:
+                continue
             case .later(let retryAfter):
                 stored.failures += 1
                 let wait = retryAfter.map { min($0, DiagnosticsBackoff.maxRetryAfter) } ?? backoff.delay(afterFailures: stored.failures)
@@ -177,7 +189,7 @@ public actor DiagnosticsReporter {
 
     private func send(_ entry: Entry) async -> Outcome {
         do {
-            _ = try await http.send(try FiresioRequest.json(.post, path: path, body: entry.report, idempotencyKey: entry.key))
+            _ = try await http.send(try FiresioRequest.json(.post, path: path, body: entry.report, idempotencyKey: entry.key, createsSession: false))
             return .sent
         } catch {
             return outcome(of: error)
