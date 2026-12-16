@@ -94,7 +94,7 @@ public actor AuthSession: TokenProvider, LogoutHooks {
     let options: Options
     let logger: Logger
     let store: any SessionStore
-    private let attestor: any DeviceAttestor
+    let attestor: any DeviceAttestor
     let broadcaster = EventBroadcaster<AuthEvent>()
     let credentialBroadcaster = EventBroadcaster<AppleCredentialState>()
 
@@ -103,13 +103,13 @@ public actor AuthSession: TokenProvider, LogoutHooks {
     var lost = false
     /// Logout and deletion end the session on purpose: a refusal meanwhile is not "lost".
     private var endingSession = 0
-    private var bootstrapTask: Task<Result<FiresioSession, AuthError>, Never>?
+    var bootstrapTask: Task<Result<FiresioSession, AuthError>, Never>?
     var refreshTask: Task<Result<FiresioSession, AuthError>, Never>?
     var logoutHooks: [@Sendable () async -> Void] = []
     var appleState: AppleCredentialState?
     var revocationTask: Task<Void, Never>?
-    private var bootstrapFailures = 0
-    private var bootstrapRetryAt: Date?
+    var bootstrapFailures = 0
+    var bootstrapRetryAt: Date?
 
     /// Whether the store held a session that could not be read, which `start()` or the first call
     /// then ignored (a new account is made in its place when a call needs one). Logged as a fault too.
@@ -257,91 +257,6 @@ public actor AuthSession: TokenProvider, LogoutHooks {
     /// it asks the server to end it (the push token is removed here, with the OLD session).
     public func beforeLogout(_ hook: @escaping @Sendable () async -> Void) {
         logoutHooks.append(hook)
-    }
-
-    // MARK: - Bootstrap
-
-    private func ensureSession(profile: [String: FiresioJSONValue]?) async throws(AuthError) -> FiresioSession {
-        try loadIfNeeded()
-        adoptNewerStoredSession()
-        if let session {
-            if lost { throw .sessionLost }
-            return session
-        }
-        return try await runBootstrap(profile: profile)
-    }
-
-    private func runBootstrap(profile: [String: FiresioJSONValue]?) async throws(AuthError) -> FiresioSession {
-        let task: Task<Result<FiresioSession, AuthError>, Never>
-        if let bootstrapTask {
-            task = bootstrapTask
-        } else {
-            task = Task { await self.makeAnonymousAccount(profile: profile) }
-            bootstrapTask = task
-        }
-        let result = await task.value
-        if bootstrapTask == task { bootstrapTask = nil }
-        return try result.get()
-    }
-
-    private func makeAnonymousAccount(profile: [String: FiresioJSONValue]?) async -> Result<FiresioSession, AuthError> {
-        let result = await attemptAnonymousAccount(profile: profile)
-        switch result {
-        case .success(let made):
-            bootstrapFailures = 0
-            bootstrapRetryAt = nil
-            adopt(made)
-        case .failure(let error):
-            logger.error("No anonymous account was made: \(String(describing: error), privacy: .public)")
-            // A device that cannot attest costs no request to ask again; every other failure
-            // (a challenge, a key, an attestation, the account call) does, so it is not repeated at once.
-            if error != .attestationUnsupported {
-                bootstrapFailures += 1
-                let wait = min(options.bootstrapRetryMax, options.bootstrapRetryBase * pow(2, Double(min(bootstrapFailures - 1, 20))))
-                bootstrapRetryAt = options.now().addingTimeInterval(wait)
-            }
-            broadcaster.publish(.bootstrapFailed(error))
-        }
-        return result
-    }
-
-    private func attemptAnonymousAccount(profile: [String: FiresioJSONValue]?) async -> Result<FiresioSession, AuthError> {
-        guard await attestor.isSupported else { return .failure(.attestationUnsupported) }
-        let channel = await options.channel()
-        var attempt = 0
-        while true {
-            do throws(AuthError) {
-                return .success(try await anonymousAccount(channel: channel, profile: profile))
-            } catch {
-                guard error == .keyTaken, attempt < options.keyTakenRetries else { return .failure(error) }
-                attempt += 1
-                logger.notice("key_taken: trying again with a new key")
-            }
-        }
-    }
-
-    /// One try: a new challenge, a new key attested over it, the account.
-    private func anonymousAccount(channel: AppStoreChannel, profile: [String: FiresioJSONValue]?) async throws(AuthError) -> FiresioSession {
-        let challenge = try await call(FiresioRequest(.post, path: path("auth/challenge"), requiresAuth: false), decoding: ChallengeAnswer.self)
-        let keyId: String
-        let attestation: Data
-        do throws(DeviceAttestationError) {
-            keyId = try await attestor.generateKey()
-            let hash = Data(SHA256.hash(data: Data(challenge.challenge.utf8)))
-            attestation = try await attestor.attestKey(keyId, clientDataHash: hash)
-        } catch {
-            throw error == .unsupported ? .attestationUnsupported : .attestationFailed
-        }
-        let body = AnonymousBody(
-            keyId: keyId,
-            attestation: attestation.base64EncodedString(),
-            challenge: challenge.challenge,
-            channel: channel,
-            deviceLabel: options.deviceLabel,
-            profile: profile
-        )
-        let request = try encoded(.post, "auth/anonymous", body, requiresAuth: false)
-        return try await call(request, decoding: FiresioSession.self)
     }
 
     // MARK: - Shared steps
